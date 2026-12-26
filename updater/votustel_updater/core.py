@@ -344,14 +344,6 @@ def installed_votustel_version(
     )
 
 
-def _release_headers() -> dict[str, str]:
-    return {
-        "User-Agent": USER_AGENT,
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
-
-
 def _fetch_bytes(url: str, *, timeout: float, label: str, accept: str) -> bytes:
     request = urllib.request.Request(
         url,
@@ -442,10 +434,24 @@ def fetch_releases(
     except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
         raise FetchError("GitHub sent an invalid release list.") from None
     if isinstance(payload, Mapping):
+        # A single release object is fine, but an API error object is not data.
+        if "tag_name" not in payload and "assets" not in payload:
+            raise FetchError("GitHub sent an error instead of a release list.")
         payload = [payload]
     if not isinstance(payload, list):
         raise FetchError("GitHub sent an invalid release list.")
-    return [dict(item) for item in payload if isinstance(item, Mapping)]
+    releases: list[dict[str, Any]] = []
+    for item in payload:
+        if not isinstance(item, Mapping):
+            raise FetchError("GitHub sent an invalid release list.")
+        tag = item.get("tag_name")
+        if not isinstance(tag, str) or not tag.strip():
+            raise FetchError("GitHub sent an invalid release list.")
+        assets = item.get("assets")
+        if assets is not None and not isinstance(assets, list):
+            raise FetchError("GitHub sent an invalid release list.")
+        releases.append(dict(item))
+    return releases
 
 
 class _ReleaseHTMLParser(HTMLParser):
@@ -579,6 +585,10 @@ def parse_releases_atom(raw: bytes | str) -> list[dict[str, Any]]:
         html_url = href if href.startswith(("http://", "https://")) else (
             f"{PROJECT_URL}/releases/tag/{quote(tag, safe='')}"
         )
+        try:
+            prerelease = bool(Version.parse(tag).prerelease)
+        except ValueError:
+            prerelease = False
         releases.append(
             {
                 "tag_name": tag,
@@ -586,7 +596,7 @@ def parse_releases_atom(raw: bytes | str) -> list[dict[str, Any]]:
                 "body": notes,
                 "html_url": html_url,
                 "draft": False,
-                "prerelease": False,
+                "prerelease": prerelease,
                 "assets": assets,
             }
         )

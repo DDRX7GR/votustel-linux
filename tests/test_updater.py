@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import stat
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -465,18 +468,101 @@ def test_check_for_update_falls_back_to_atom_feed_when_api_returns_403():
 
 def test_check_for_update_falls_back_when_api_returns_bad_data():
     digest = "d" * 64
-    result = check_for_update(
-        _installed("1.0.0"),
-        fetch=lambda url: b"<html>not JSON</html>",
-        atom_fetch=lambda url: _atom_feed(
-            [("v1.0.1", "VOTUSTEL Linux 1.0.1 (kit)", _notes_html("1.0.1", digest))]
-        ),
-        manifest_fetch=lambda url: pytest.fail("manifest must not be used when the feed answers"),
-        manifest_url="https://updates.example.test/manifest.json",
+    feed = _atom_feed(
+        [("v1.0.1", "VOTUSTEL Linux 1.0.1 (kit)", _notes_html("1.0.1", digest))]
     )
+    for bad_payload in (
+        b"<html>not JSON</html>",
+        b'{"message": "API rate limit exceeded"}',
+        b"[1, 2, 3]",
+        b"[{}]",
+        b"[{\"tag_name\": \"v1.0.1\", \"assets\": \"not-a-list\"}]",
+    ):
+        result = check_for_update(
+            _installed("1.0.0"),
+            fetch=lambda url, payload=bad_payload: payload,
+            atom_fetch=lambda url: feed,
+            manifest_fetch=lambda url: pytest.fail("manifest must not be used when the feed answers"),
+            manifest_url="https://updates.example.test/manifest.json",
+        )
+        assert result.status == "update_available"
+        assert result.source == SOURCE_GITHUB_FEED
+        assert result.latest is not None and result.latest.checksum == digest
+
+
+def test_check_for_update_uses_real_http_403_mapping_then_atom_fallback(monkeypatch):
+    digest = "d" * 64
+    feed = _atom_feed(
+        [("v1.0.1", "VOTUSTEL Linux 1.0.1 (kit)", _notes_html("1.0.1", digest))]
+    )
+    requested: list[str] = []
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+            return False
+
+    def fake_urlopen(request, timeout=None):
+        url = request.full_url
+        requested.append(url)
+        if url.startswith("https://api.github.com/"):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+        if url == RELEASES_ATOM_URL:
+            return Response(feed)
+        raise AssertionError(f"unexpected URL: {url}")
+
+    monkeypatch.delenv(ENV_RELEASES_URL, raising=False)
+    monkeypatch.delenv(ENV_ATOM_URL, raising=False)
+    monkeypatch.delenv(ENV_MANIFEST_URL, raising=False)
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    result = check_for_update(_installed("1.0.0"))
+    assert requested[0].startswith(
+        "https://api.github.com/repos/DDRX7GR/votustel-linux/releases"
+    )
+    assert requested[1] == RELEASES_ATOM_URL
     assert result.status == "update_available"
     assert result.source == SOURCE_GITHUB_FEED
     assert result.latest is not None and result.latest.checksum == digest
+
+
+def test_atom_feed_skips_prerelease_versions():
+    prerelease_digest = "9" * 64
+    stable_digest = "d" * 64
+    feed = _atom_feed(
+        [
+            (
+                "v1.9.0-rc1",
+                "VOTUSTEL Linux 1.9.0-rc1",
+                _notes_html("1.9.0-rc1", prerelease_digest),
+            ),
+            (
+                "v1.0.1",
+                "VOTUSTEL Linux 1.0.1 (kit)",
+                _notes_html("1.0.1", stable_digest),
+            ),
+        ]
+    )
+    parsed = parse_releases_atom(feed)
+    by_tag = {release["tag_name"]: release for release in parsed}
+    assert by_tag["v1.9.0-rc1"]["prerelease"] is True
+    assert by_tag["v1.0.1"]["prerelease"] is False
+
+    result = check_for_update(
+        _installed("1.0.1"),
+        fetch=_api_403,
+        atom_fetch=lambda url: feed,
+        manifest_fetch=lambda url: pytest.fail("manifest must not be used when the feed answers"),
+        manifest_url="https://updates.example.test/manifest.json",
+    )
+    assert result.status == "up_to_date"
+    assert result.message == "You are up to date"
+    assert result.source == SOURCE_GITHUB_FEED
+    assert result.latest is not None
+    assert result.latest.version_text == "1.0.1"
+    assert result.latest.checksum == stable_digest
 
 
 def test_check_for_update_falls_back_to_manifest_when_api_down_and_feed_missing():

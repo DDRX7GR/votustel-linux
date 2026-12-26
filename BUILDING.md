@@ -234,15 +234,15 @@ and `xorriso`. The final artifacts are:
 - `iso/votustel-updater_1.0.1_all.deb` — 35,234 bytes
 - Build logs: `build/vm/101-logs.tgz`
 - Standalone updater 1.0.2 built later: `iso/votustel-updater_1.0.2_all.deb` —
-  39,364 bytes, SHA-256
-  `c23055b6ebbb10a5c840a64cb7aa9d5cb418a299a13455dd144c80c2c8d5ef75`
+  39,408 bytes, SHA-256
+  `b38ec12fa69e880021acd79f219c52325f3757c785421ed7f7dd9eec7152b787`
 
 The 1.0.1 ISO was boot-tested in QEMU/KVM (BIOS): live desktop, bundled
 Updater, Quick Fix, installer shortcut click to Calamares, a fresh erase-disk
 install to a 25 GiB virtio disk, reboot to the installed GDM/desktop, installed
 Updater/Quick Fix checks (including the administrator password prompt), and
 AppStream validation of all five installed metainfo files. The Python test
-suite passed 109 tests at the 1.0.1 build and passes 120 tests with the
+suite passed 109 tests at the 1.0.1 build and passes 122 tests with the
 updater fallback tests, including `test_metainfo.py` with
 `appstreamcli validate --strict` on every VOTUSTEL metainfo file. See
 [docs/TESTING.md](docs/TESTING.md) for details and the untested list (Secure

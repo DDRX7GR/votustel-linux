@@ -36,7 +36,7 @@ unchanged.
 
 | Check | Result |
 | --- | --- |
-| Python test suite | **Passed** — 120 tests (109 at the 1.0.1 build plus 11 updater fallback tests), including 4 metainfo/copyright tests; `appstreamcli validate --no-net --no-color --strict` passes on all 5 VOTUSTEL metainfo files |
+| Python test suite | **Passed** — 122 tests (109 at the 1.0.1 build plus 13 updater fallback tests), including 4 metainfo/copyright tests; `appstreamcli validate --no-net --no-color --strict` passes on all 5 VOTUSTEL metainfo files |
 | Full ISO build | **Passed** — debootstrap, apt, chroot setup, initramfs, `mksquashfs`, signed ESP and `xorriso` completed |
 | BIOS boot of final ISO in QEMU/KVM | **Passed** — live desktop reached at 1280x800 |
 | Live desktop branding | **Passed** — VOTUSTEL 1.0.1 "kit" identity, wallpaper, Votustel-Dark and Votustel themes, branded dock and Show Apps icon |
@@ -177,9 +177,9 @@ change. The 1.0.1 ISO and its assets were not rebuilt or changed.
 
 | Check | Result |
 | --- | --- |
-| Package | `iso/votustel-updater_1.0.2_all.deb` — **39,364 bytes**, SHA-256 `c23055b6ebbb10a5c840a64cb7aa9d5cb418a299a13455dd144c80c2c8d5ef75` |
+| Package | `iso/votustel-updater_1.0.2_all.deb` — **39,408 bytes**, SHA-256 `b38ec12fa69e880021acd79f219c52325f3757c785421ed7f7dd9eec7152b787` |
 | AppStream metainfo | `appstreamcli validate --no-net --no-color --strict` returned rc=0 (1 pedantic notice) |
-| Python test suite | **Passed** — 120 tests, including API 403, API down, bad JSON, missing feed, invalid manifest checksum, bad checksum download, up-to-date fallbacks and the calm all-sources-failed message |
+| Python test suite | **Passed** — 122 tests, including real HTTP 403 mapping, API down, bad JSON and JSON error objects/junk lists, missing feed, Atom prerelease skipping, missing/invalid manifest checksum, bad checksum download, up-to-date fallbacks and the calm all-sources-failed message |
 | Real GitHub API | Extracted 1.0.2 core returned `up_to_date` for installed 1.0.1, source `GitHub releases API` |
 | Real Atom fallback | API forced to HTTP 403; real `releases.atom` returned `update_available`, source `GitHub releases feed`, checksum `2a0a1a93b2eac6035548f56dfe5b9d96b2772054a2d79cfeac17ec057026d9f3` |
 | Real manifest fallback | API 403 and feed 404; real manifest returned `update_available`, source `VOTUSTEL update manifest`; downloaded `votustel-desktop_1.0.1_all.deb` from the manifest mirror: 2,331,392 bytes, SHA-256 `2a0a1a93b2eac6035548f56dfe5b9d96b2772054a2d79cfeac17ec057026d9f3` |
