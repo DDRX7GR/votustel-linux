@@ -1,0 +1,21 @@
+# Build outputs and intermediates
+/build/
+/iso/*.iso
+/iso/*.deb
+/iso/*.sha256
+/iso/SHA256SUMS*
+/iso/*.manifest
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.egg-info/
+
+# Node (asset rendering only)
+/node_modules/
+
+# Editor / OS noise
+*.swp
+.DS_Store

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VOTUSTEL Support Centre
+GenericName=Support Centre (Satire)
+Comment=Fictional support queues, automated replies and troubleshooting (satire only)
+Exec=/usr/bin/votustel-support-centre
+Icon=org.votustel.SupportCentre
+Terminal=false
+Categories=Utility;
+Keywords=support;satire;parody;queue;chat;fictional;
+StartupNotify=true

@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Shared launcher for the VOTUSTEL command-line tools.
+
+The invoked name selects the subcommand. Symlinks such as votustel-status point
+at this file. When installed by the live image or the .deb, both the launcher
+and its symlinks resolve to /usr/lib/votustel, which contains the apps/ tree.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(os.path.realpath(__file__)).parent.parent
+APPS = ROOT / "apps"
+if APPS.is_dir():
+    sys.path.insert(0, str(APPS))
+
+from votustel_core.cli import main  # noqa: E402
+
+raise SystemExit(main())

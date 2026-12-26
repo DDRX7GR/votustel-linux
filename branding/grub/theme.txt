@@ -1,0 +1,28 @@
+# VOTUSTEL Linux GRUB theme (GRUB 2.12 / Ubuntu 24.04)
+title-text: "VOTUSTEL Linux 1.0 - No Signal"
+title-color: "#f4f8fc"
+desktop-image: "background.png"
+desktop-color: "#071426"
+# No terminal-* geometry here: without a transparent terminal-box pixmap GRUB
+# draws an opaque black terminal rectangle over the boot menu entries.
++ boot_menu {
+    left = 12%
+    top = 34%
+    width = 56%
+    height = 44%
+    item_color = "#b9cde2"
+    selected_item_color = "#f6b84b"
+    item_height = 36
+    item_padding = 12
+    item_spacing = 6
+    icon_width = 0
+    icon_height = 0
+}
++ label {
+    left = 12%
+    top = 84%
+    width = 76%
+    align = "left"
+    color = "#7f9fbe"
+    text = "VOTUSTEL Linux 1.0 - select an entry or wait 8 seconds."
+}

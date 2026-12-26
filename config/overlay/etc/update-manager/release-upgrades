@@ -1,0 +1,3 @@
+# VOTUSTEL Linux: do not prompt for Ubuntu release upgrades on the desktop.
+[DEFAULT]
+Prompt=never

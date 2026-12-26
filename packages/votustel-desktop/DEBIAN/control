@@ -1,0 +1,19 @@
+Package: votustel-desktop
+Version: 1.0.0
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: VOTUSTEL Linux contributors <noreply@votustel.invalid>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, iproute2, dconf-cli, network-manager, libnotify-bin
+Recommends: gnome-shell, yaru-theme-gnome-shell, yaru-theme-icon, fonts-ubuntu, plymouth
+Installed-Size: 4200
+Description: VOTUSTEL apps, command-line tools, and original artwork for Ubuntu 24.04
+ Preview package for the VOTUSTEL Linux parody project. It installs the
+ Network Status, Support Centre, and Speed Test GTK 4 apps, the votustel-*
+ command-line utilities, original VOTUSTEL logos and wallpapers, a Yaru-derived
+ GNOME Shell theme, and icon assets.
+ .
+ It does not replace Ubuntu identity files, the display manager, or boot
+ configuration. Install it on an Ubuntu 24.04 system only to preview the apps
+ and theme. Security tools are not included; install votustel-dev-cyber for
+ the optional development and cybersecurity set.

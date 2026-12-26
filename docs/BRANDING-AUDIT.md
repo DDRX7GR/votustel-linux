@@ -1,0 +1,256 @@
+# VOTUSTEL Linux 1.0 "No Signal" - branding audit
+
+This document records the complete user-facing branding audit for VOTUSTEL
+Linux, what changed, how the branding persists after installation and reboot,
+and which Ubuntu references remain on purpose.
+
+## Goals
+
+- Make GRUB, Plymouth, GDM, GNOME Shell, the dock, Settings/About, Calamares,
+  wallpapers, icons, themes and the default browser read as one independent
+  VOTUSTEL Linux distribution.
+- Reuse the existing VOTUSTEL artwork wherever possible.
+- Keep Ubuntu copyright notices, licences, repositories and security updates.
+- Do not modify core system components when an overlay or default can do the job.
+- Carry all branding into the installed system through the live squashfs,
+  `/etc/skel`, system dconf databases and the Calamares target install.
+
+## Branding changes
+
+### 1. GRUB boot menu
+
+- The live ISO and installed-system GRUB share `branding/grub/theme.txt` and
+  the generated `background.png`: VOTUSTEL mark and wordmark, navy background,
+  signal rings, teal/amber accents.
+- Menu entries in `config/iso/grub.cfg` and `config/iso/loopback.cfg` are
+  VOTUSTEL-only.
+- The theme footer no longer says "Real Ubuntu 24.04 LTS base underneath".
+  It now reads: `VOTUSTEL Linux 1.0 - select an entry or wait 8 seconds.`
+- Installed systems get `GRUB_DISTRIBUTOR="VOTUSTEL Linux"` and the VOTUSTEL
+  theme from `/etc/default/grub.d/votustel.cfg`.
+
+### 2. Plymouth boot animation
+
+- The existing `votustel` theme (`two-step`, VOTUSTEL watermark + orbiting
+  signal-packet spinner, navy background, teal progress bar, VOTUSTEL titles)
+  is installed at `/usr/share/plymouth/themes/votustel` and selected as the
+  `default.plymouth` alternative in `scripts/chroot-setup.sh`.
+- `scripts/chroot-setup.sh` rebuilds the initramfs so the splash is included.
+
+### 3. GDM login screen
+
+- The greeter logo is the 128 px VOTUSTEL mark; dconf keys (logo, background,
+  screensaver wallpaper, GTK/icon theme and fonts) are compiled into the
+  system `gdm` dconf database from `/etc/dconf/db/gdm.d/00-votustel` and also
+  present in `/etc/gdm3/greeter.dconf-defaults`. The dconf database is
+  recompiled with `dconf update` in `scripts/chroot-setup.sh` after the overlay
+  is copied.
+- GDM does not load the user Shell theme. `scripts/brand-gdm-theme.sh` builds
+  `/usr/share/votustel/branding/gdm-theme.gresource` from Yaru's compiled
+  greeter theme, adds the VOTUSTEL wallpaper rule for `#lockDialogGroup` to
+  every Yaru greeter CSS variant, embeds `gdm-background.png`, and selects it
+  through the `gdm-theme.gresource` alternative (priority 20, manual).
+- The greeter's GTK apps (such as authentication dialogs) use `Votustel-Dark`;
+  the icon theme is `Votustel`. The greeter's focus/accent colour remains
+  Yaru orange from the upstream Yaru CSS (see "Remaining Ubuntu references").
+- The Ubuntu GNOME session entries keep their filenames, `Exec=` lines and
+  `DesktopNames=ubuntu` (needed by GNOME's Ubuntu session mode and
+  `OnlyShowIn=ubuntu` settings), but their visible names are changed in
+  `scripts/chroot-setup.sh`:
+  - `Ubuntu` -> `VOTUSTEL Linux`
+  - `Ubuntu on Wayland` -> `VOTUSTEL Linux on Wayland`
+  - `Ubuntu on Xorg` -> `VOTUSTEL Linux on Xorg`
+  - Comment -> `This session logs you into VOTUSTEL Linux`
+
+### 4. GNOME desktop and application launcher
+
+- `Votustel-Dark` is now a complete desktop theme, not only a Shell theme.
+  The repo ships `index.theme` and GTK 3/GTK 4 `gtk.css` / `gtk-dark.css`
+  overrides; `scripts/chroot-setup.sh` copies the Yaru-dark `gtk.gresource`
+  next to them so GTK can load the base stylesheet referenced by the CSS.
+  Selected colors use signal teal (`#2dd4bf`) instead of Ubuntu orange.
+- The GNOME Shell theme keeps its existing navy/teal/amber overrides.
+- Interface and document font default to `Cantarell 11`, monospace to
+  `DejaVu Sans Mono 12`, so the desktop no longer defaults to Ubuntu-branded
+  typography.
+- The dock extension metadata is presented as "VOTUSTEL Dock" (the extension
+  UUID `ubuntu-dock@ubuntu.com` stays for compatibility).
+- GNOME Terminal gets a default `VOTUSTEL` profile (navy `#071426` background,
+  teal cursor, dark palette) through the local dconf database.
+- The GDM login screen uses the generated 128 px VOTUSTEL mark
+  (`votustel-mark-128.png`), the Votustel-Dark GTK theme, and the VOTUSTEL No
+  Signal Night wallpaper on `#lockDialogGroup` from the branded
+  `gdm-theme.gresource`. The desktop background and screensaver keys are also
+  set in the `gdm` dconf profile.
+- Ubuntu's login MOTD help text is replaced by VOTUSTEL help text, and the
+  Ubuntu news / Pro ESM MOTD fragments are disabled.
+- Ubuntu release-upgrade prompts on the desktop are disabled with
+  `Prompt=never` in `/etc/update-manager/release-upgrades`, so the Software
+  Updater does not advertise new Ubuntu releases.
+
+### 5. Dock icons and file icons
+
+All added as original SVGs generated by `scripts/make_brand_svgs.py` into the
+`Votustel` icon theme:
+
+- Dock apps: `org.gnome.Epiphany`, `org.gnome.Nautilus`, `org.gnome.Terminal`,
+  `org.gnome.TextEditor`, `org.gnome.Software`, `org.gnome.Settings`.
+- Show Apps button and app grid: `view-app-grid-ubuntu-symbolic`,
+  `view-app-grid-symbolic`, `view-app-grid-ubiquity-symbolic` and
+  `start-here-symbolic`, mapped to the original VOTUSTEL symbolic mark so the
+  Yaru Ubuntu circle-of-friends no longer appears on the dock.
+- Desktop: `user-home`, `user-trash`, `distributor-logo`, `start-here`.
+- Nautilus folders: `folder`, `folder-open`, `folder-download`,
+  `folder-documents`, `folder-music`, `folder-pictures`, `folder-videos`,
+  `folder-desktop`, `folder-templates`, `folder-publicshare`, `folder-recent`,
+  `folder-network`, `folder-remote`, `folder-visiting`, `folder-saved-search`.
+- The existing VOTUSTEL app icons stay unchanged.
+
+### 6. System Settings and About page
+
+- GNOME's "Ubuntu Desktop" settings panel is shown as "VOTUSTEL Desktop" by
+  overriding `gnome-ubuntu-panel.desktop` (Name, Comment, keywords).
+- Ubuntu's About-page pixmaps `/usr/share/pixmaps/ubuntu-logo-text.png`,
+  `ubuntu-logo-text-dark.png` and `ubuntu-logo.svg` are replaced with generated
+  VOTUSTEL lockup/logo artwork (light and dark wordmark variants).
+- The About page's OS row reports `VOTUSTEL Linux 1.0 "No Signal"` from
+  `/etc/os-release`; `/etc/votustel/release` carries the release identity and
+  the Ubuntu base attribution.
+
+### 7. Installer and installation screens
+
+- Calamares branding (`branding.desc`) uses VOTUSTEL product names, VOTUSTEL
+  welcome image, logo, icon, navy/teal sidebar style and VOTUSTEL slideshow.
+- Calamares's own "Install System" launcher is hidden (`NoDisplay=true` in
+  `scripts/chroot-setup.sh`); only the branded VOTUSTEL Installer entry shows
+  in the live session, and the launcher disappears after install because
+  Calamares is removed from the target.
+- The live polkit rule lets the live user start the installer without a
+  password; this is unchanged.
+
+### 8. Default wallpapers, icons and themes
+
+- Default background and lock-screen background: VOTUSTEL No Signal Night.
+- GNOME Settings' wallpaper picker gets `/usr/share/gnome-background-properties/00-votustel.xml`
+  with the three VOTUSTEL wallpapers, listed before the Ubuntu collection.
+- Default icon theme: `Votustel`; default GTK theme: `Votustel-Dark`;
+  default Shell theme: `Votustel-Dark`.
+- Cursor theme remains `Yaru` (a cursor set, not an Ubuntu logo surface).
+
+### 9. Default browser homepage and bookmarks
+
+- A local, offline start page lives at `/usr/share/votustel/start/`:
+  `index.html`, `network.html`, `support.html`, `speedtest.html`,
+  `about.html` and `style.css`. It uses the existing VOTUSTEL logo and palette
+  and makes no external requests.
+- dconf sets `org.gnome.Epiphany homepage-url` to
+  `file:///usr/share/votustel/start/index.html`.
+- `org.gnome.Epiphany.desktop` uses `Exec=epiphany --new-window %U` so that
+  launching the browser without a URL opens the VOTUSTEL start page; URLs
+  passed by other applications still open normally.
+- `/etc/skel/.local/share/epiphany/bookmarks.gvdb` is a valid Epiphany 46
+  bookmark database with five VOTUSTEL bookmarks (Start, Network Status,
+  Support Centre, Speed Test, About). New live and installed users get it from
+  `/etc/skel`.
+- `/usr/share/epiphany-browser/default-bookmarks.rdf` is replaced with the
+  same VOTUSTEL bookmarks for legacy consumers.
+
+## Identity and update compatibility
+
+`/etc/os-release` (and `/usr/lib/os-release`) now report:
+
+```
+PRETTY_NAME="VOTUSTEL Linux 1.0 \"No Signal\""
+NAME="VOTUSTEL Linux"
+VERSION_ID="1.0"
+VERSION="1.0 \"No Signal\""
+VERSION_CODENAME=noble
+ID=votustel
+ID_LIKE="ubuntu debian"
+UBUNTU_CODENAME=noble
+```
+
+`ID=votustel` gives a coherent distribution identity. `ID_LIKE="ubuntu debian"`,
+`VERSION_CODENAME=noble` and `UBUNTU_CODENAME=noble` keep Ubuntu repository and
+derivative tooling working. Because `unattended-upgrades` reads the distro ID
+from `lsb_release`, `/etc/apt/apt.conf.d/51unattended-upgrades-votustel`
+clears `Allowed-Origins` and spells out the Ubuntu archive origins explicitly
+(`Ubuntu:noble`, `Ubuntu:noble-security`, `Ubuntu:noble-updates` and the ESM
+origins), and sets `Unattended-Upgrade::DevRelease "false"` so distro-info is
+not asked about a distro named VOTUSTEL. Ubuntu repositories stay enabled
+through `/etc/apt/sources.list` (written by `scripts/build-iso.sh` from
+`VOTUSTEL_UBUNTU_MIRROR` and `VOTUSTEL_UBUNTU_SECURITY_MIRROR`, with `noble`,
+`noble-updates` and `noble-security` entries; the VM builds used
+`azure.archive.ubuntu.com`).
+
+## Persistence after installation and reboot
+
+- All branding lives in files inside the live squashfs. Calamares unpacks the
+  same squashfs to the target disk, so GRUB theme/defaults, Plymouth theme and
+  initramfs, GDM/dconf defaults, Votustel-Dark theme, Votustel icons, pixmaps,
+  start page, wallpapers, MOTD, `/etc/os-release` and the unattended-upgrades
+  override are present on the installed system.
+- Per-user items (`/etc/skel/.local/share/epiphany/bookmarks.gvdb`) are copied
+  into the new user's home by the installer's user creation.
+- System dconf databases are compiled at build time (`dconf update`) and apply
+  to the live user, new installed users and the GDM greeter.
+- Verification steps and results are recorded in `docs/TESTING.md` in the
+  source tree: GRUB theme/menu, live desktop/dock icons, Calamares, install
+  to virtual disk, reboot to the installed system, GDM wallpaper/logo,
+  installed desktop, `apt-get update`, HTTPS and `unattended-upgrade
+  --dry-run`. GRUB, live desktop, Settings/About, Epiphany start
+  page/bookmarks and VOTUSTEL app windows were verified on earlier builds of
+  this source; the final ISO was checked for GRUB, live desktop/dock,
+  Calamares, install/reboot, GDM, installed settings/files and repositories.
+  Plymouth theme files, the `default.plymouth` alternative and initramfs
+  packaging were verified, but the graphical Plymouth splash was not visually
+  captured.
+
+## Remaining Ubuntu references kept on purpose
+
+These are retained because they are required for attribution, repository
+compatibility, signed boot or package internals. They are not visible as
+Ubuntu branding in normal desktop use.
+
+- Ubuntu copyright notices and licences in `/usr/share/doc/*` and package
+  metadata; `/usr/share/doc/votustel-desktop/THIRD_PARTY_NOTICES.md` and the
+  project licence files keep attribution.
+- `VERSION_CODENAME=noble`, `UBUNTU_CODENAME=noble`, `ID_LIKE="ubuntu debian"`
+  in os-release. `/etc/lsb-release` contains `DISTRIB_CODENAME=no-signal`, but
+  Ubuntu 24.04's `lsb_release` reads `os-release` and therefore prints
+  `Codename: noble`; both keep repository tools working.
+- The GDM greeter's login box/focus accent is Yaru orange because the
+  generated greeter resource keeps Yaru's CSS except for the VOTUSTEL
+  wallpaper rule; the VOTUSTEL logo, wallpaper, fonts, icons and GTK theme for
+  authentication dialogs are branded.
+- Ubuntu APT sources (`/etc/apt/sources.list` with `noble`, `noble-updates`
+  and `noble-security`; the build uses the Ubuntu mirror selected by
+  `VOTUSTEL_UBUNTU_MIRROR`/`VOTUSTEL_UBUNTU_SECURITY_MIRROR`), Ubuntu archive
+  signing keys and the signed Ubuntu shim/GRUB/kernel packages.
+- Yaru-derived GNOME Shell and GTK base stylesheets, with Yaru GPL notices in
+  `/usr/share/themes/Votustel-Dark/NOTICE.md` and `COPYING-GPL-3`;
+  `/usr/share/themes/Yaru-dark` remains installed as the GPL base resource.
+- GNOME session filenames (`ubuntu.desktop`, `ubuntu-wayland.desktop`,
+  `ubuntu-xorg.desktop`), `DesktopNames=ubuntu`, `OnlyShowIn=ubuntu` and the
+  Ubuntu session mode name remain because GNOME, Ubuntu Dock and the
+  Settings panel loader use them internally. Their visible names are VOTUSTEL.
+- `gnome-ubuntu-panel.desktop` filename, its `X-Ubuntu-Gettext-Domain` and the
+  compiled Settings panel binary strings (panel internals); the visible panel
+  name and keywords are VOTUSTEL. The panel controls remain the Ubuntu desktop
+  layout controls.
+- Extension UUID `ubuntu-dock@ubuntu.com` and package `id`/translation domain
+  `dashtodock`; the visible extension name is VOTUSTEL Dock.
+- Cursor theme `Yaru`, package names, binary/library paths, D-Bus names and
+  GSettings schema names that include `ubuntu` (for example Ubuntu Dock's
+  schema); these are internal identifiers.
+- Ubuntu Pro client / Advantage desktop daemon packages remain installed as
+  dependencies, but their MOTD and notifications are disabled; Software &
+  Updates (`software-properties-gtk`) remains for repository and driver
+  management and still identifies its Ubuntu archive origins.
+- Release-upgrade metadata under `/etc/update-manager/meta-release` still
+  points to Ubuntu changelog/release endpoints. Desktop release prompts are
+  disabled (`Prompt=never`), so this is only used if a user runs release
+  upgrade tools manually.
+- Ubuntu font packages remain installed as a dependency of the Ubuntu desktop
+  packages and for applications that request them; VOTUSTEL defaults use
+  Cantarell and DejaVu Sans Mono instead.

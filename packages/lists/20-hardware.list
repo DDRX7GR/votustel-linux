@@ -1,0 +1,27 @@
+# Hardware support: kernel, firmware, microcode, Wi-Fi, Bluetooth helpers,
+# power management, storage tools and troubleshooting utilities.
+linux-image-generic
+linux-firmware
+firmware-sof-signed
+intel-microcode
+amd64-microcode
+thermald
+iw
+wireless-regdb
+rfkill
+ethtool
+lshw
+smartmontools
+hdparm
+nvme-cli
+lm-sensors
+upower
+power-profiles-daemon
+ntfs-3g
+exfatprogs
+dosfstools
+e2fsprogs
+cryptsetup
+mdadm
+lvm2
+parted

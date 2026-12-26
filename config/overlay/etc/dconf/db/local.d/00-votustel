@@ -1,0 +1,71 @@
+# VOTUSTEL Linux desktop defaults. Compiled into the local dconf database at build time.
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+gtk-theme='Votustel-Dark'
+icon-theme='Votustel'
+cursor-theme='Yaru'
+font-name='Cantarell 11'
+document-font-name='Cantarell 11'
+monospace-font-name='DejaVu Sans Mono 12'
+clock-show-weekday=true
+clock-show-seconds=false
+enable-hot-corners=true
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/votustel/votustel-no-signal-night.png'
+picture-uri-dark='file:///usr/share/backgrounds/votustel/votustel-no-signal-night.png'
+picture-options='zoom'
+primary-color='#071426'
+secondary-color='#0b1f38'
+color-shading-type='solid'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/votustel/votustel-no-signal-night.png'
+picture-uri-dark='file:///usr/share/backgrounds/votustel/votustel-no-signal-night.png'
+picture-options='zoom'
+primary-color='#071426'
+secondary-color='#0b1f38'
+
+[org/gnome/desktop/wm/preferences]
+button-layout='appmenu:minimize,maximize,close'
+titlebar-font='Cantarell Bold 11'
+
+[org/gnome/desktop/calendar]
+show-weekdate=true
+
+[org/gnome/desktop/notifications]
+show-in-lock-screen=true
+
+[org/gnome/desktop/privacy]
+report-technical-problems=false
+send-software-usage-stats=false
+
+[org/gnome/shell]
+enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'ubuntu-dock@ubuntu.com', 'ding@rastersoft.com', 'appindicatorsupport@rgcjonas.gmail.com']
+favorite-apps=['org.votustel.NetworkStatus.desktop', 'org.gnome.Epiphany.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Software.desktop', 'org.votustel.SpeedTest.desktop', 'org.votustel.SupportCentre.desktop', 'org.votustel.Installer.desktop', 'org.gnome.Settings.desktop']
+
+[org/gnome/shell/extensions/user-theme]
+name='Votustel-Dark'
+
+# Default browser: local VOTUSTEL start page and the bundled VOTUSTEL bookmarks.
+[org/gnome/epiphany]
+homepage-url='file:///usr/share/votustel/start/index.html'
+
+# Terminal: VOTUSTEL navy background with teal cursor and a dark solar palette.
+[org/gnome/terminal/legacy]
+theme-variant='dark'
+
+[org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6d979b9]
+visible-name='VOTUSTEL'
+use-theme-colors=false
+background-color='#071426'
+foreground-color='#e6eef8'
+bold-color='#f4f8fc'
+bold-color-same-as-fg=false
+palette=['#071426', '#f26d6d', '#2dd4bf', '#f6b84b', '#5b9dd9', '#c792ea', '#5eead4', '#dbe7f3', '#3b5878', '#ff8f8f', '#5eead4', '#fcd38a', '#82b7ea', '#dbb3f5', '#99f6e4', '#f4f8fc']
+cursor-colors-set=true
+cursor-background-color='#2dd4bf'
+cursor-foreground-color='#071426'
+highlight-colors-set=true
+highlight-background-color='#0f766e'
+highlight-foreground-color='#f4f8fc'

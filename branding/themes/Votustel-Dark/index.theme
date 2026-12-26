@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Votustel-Dark
+Type=X-GNOME-Metatheme
+Comment=VOTUSTEL Linux dark theme (Yaru-dark base with navy and teal overrides)
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Votustel-Dark
+MetacityTheme=Yaru-dark
+IconTheme=Votustel
+CursorTheme=Yaru
+CursorSize=24

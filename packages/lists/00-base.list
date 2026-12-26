@@ -1,0 +1,25 @@
+# VOTUSTEL Linux base system (installed in the live root and target).
+# Every package must exist in Ubuntu 24.04 LTS (noble) main/universe/multiverse.
+# Lines starting with # are comments; scripts/build-iso.sh strips them.
+ubuntu-minimal
+locales
+console-setup
+keyboard-configuration
+sudo
+curl
+wget
+ca-certificates
+gnupg
+apt
+apt-utils
+bash-completion
+nano
+man-db
+manpages
+file
+unzip
+zip
+pciutils
+usbutils
+lsof
+unattended-upgrades

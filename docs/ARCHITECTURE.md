@@ -1,0 +1,368 @@
+# Architecture
+
+VOTUSTEL Linux 1.0 "No Signal" is an Ubuntu 24.04 LTS (noble) amd64 live and
+installer image with GNOME 46, assembled by an explicit script pipeline. This
+document explains how the pieces fit together and where the line between real
+system behaviour and fictional parody sits.
+
+## 1. Build pipeline at a glance
+
+```
+branding/*.svg ──(render-assets)──► branding/generated/*.png
+apps/, bin/, config/, branding/ ──(assemble-overlay.sh)──► build/overlay/
+                                                              │
+debootstrap noble minbase ──► build/chroot/                   │
+        │                                                     │
+        ├─ apt-get install lists (base, desktop, hardware, live, [dev-cyber])
+        ├─ cp -a build/overlay/. build/chroot/
+        ├─ chroot: chroot-setup.sh (locale, dconf, Plymouth, El Torito, initramfs)
+        ├─ collect vmlinuz/initrd, manifest, GRUB modules, signed EFI files
+        ├─ umount binds, clean tmp
+        ├─ mksquashfs build/chroot ► build/iso-root/casper/filesystem.squashfs
+        ├─ ESP FAT image: shim + mmx64 + grubx64 (gcdx64.efi.signed)
+        └─ xorriso -as mkisofs ► iso/VOTUSTEL-Linux-1.0-amd64.iso
+```
+
+Reasons for each major choice:
+
+- **Custom explicit pipeline instead of `live-build`.** Ubuntu's noble
+  `live-build` package is the legacy Debian fork with an older single-BIOS
+  boot path. The explicit pipeline mirrors Ubuntu's current
+  `cd-boot-images-amd64` + casper layout, supports hybrid BIOS/UEFI with signed
+  binaries, and makes squashfs reproducible flags and cleanup deterministic.
+  See [BUILDING.md](../BUILDING.md#5-why-not-live-build).
+- **`casper` for the live session.** Ubuntu's own casper hook reads
+  `/etc/casper.conf`, creates the live user (`votustel`) at boot, sets the
+  hostname (`votustel-no-signal`), and triggers GDM autologin. No live user is
+  baked into `/etc/passwd` or `/etc/shadow`.
+- **Calamares for installation.** The live image carries Calamares with
+  distro configs under `/etc/calamares/`. It unpacks the live squashfs to the
+  chosen disk, configures fstab, locale, keyboard, user, GDM, network, GRUB
+  (BIOS or UEFI with `efiBootloaderId: votustel`), and removes itself from the
+  target. The target keeps the VOTUSTEL branding, theme and apps because they
+  are part of the unpacked filesystem.
+
+## 2. ISO boot layout
+
+```
+/                       ISO9660 + Joliet + Rock Ridge (xorriso -J -joliet-long -l -r)
+├── .disk/info          "VOTUSTEL Linux 1.0 "No Signal" - Release amd64 (...)"
+├── .disk/base_installable
+├── README
+├── casper/
+│   ├── vmlinuz                     kernel from the chroot (/boot/vmlinuz-*)
+│   ├── initrd                      initramfs from the chroot (contains casper hook)
+│   ├── filesystem.squashfs         xz, 1 MiB blocks, fixed timestamps
+│   ├── filesystem.size
+│   ├── filesystem.manifest         dpkg-query output, sorted
+│   └── filesystem.manifest-remove  empty placeholder
+└── boot/grub/
+    ├── grub.cfg                    menu entries written in this repo
+    ├── loopback.cfg                ISO-in-GRUB entry using iso-scan
+    ├── fonts/unicode.pf2
+    ├── themes/votustel/{theme.txt,background.png}
+    ├── i386-pc/                    BIOS GRUB modules + eltorito.img (+ boot_hybrid.img)
+    └── x86_64-efi/                 UEFI GRUB modules
+```
+
+### BIOS path (legacy / CSM)
+
+`xorriso` writes `boot/grub/i386-pc/eltorito.img` as a no-emulation El Torito
+boot image with `-boot-info-table` and `--grub2-boot-info`. `eltorito.img` is
+built inside the chroot by:
+
+```
+grub-mkimage --directory /usr/lib/grub/i386-pc --prefix /boot/grub \
+  --output /tmp/votustel-eltorito.img --format i386-pc-eltorito \
+  --compression auto biosdisk iso9660
+```
+
+`--grub2-mbr "$WORK/boot_hybrid.img"` gives the ISO a hybrid MBR so the same
+image can also be written to USB. With `--prefix /boot/grub`, GRUB loads
+`($root)/boot/grub/grub.cfg` from the ISO filesystem and modules from
+`/boot/grub/i386-pc/`.
+
+### UEFI path
+
+A FAT ESP is built in a file (`efi.img`) and appended as GPT partition 2 with
+`-append_partition 2 0xef ... -appended_part_as_gpt --mbr-force-bootable`. It
+contains only:
+
+| ESP path | Source in the chroot |
+| --- | --- |
+| `/EFI/BOOT/BOOTX64.EFI` | `/usr/lib/shim/shimx64.efi.signed.latest` (fallback `.signed`) |
+| `/EFI/BOOT/mmx64.efi` | `/usr/lib/shim/mmx64.efi` (shim's MokManager fallback) |
+| `/EFI/BOOT/grubx64.efi` | `/usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed` (CD variant) |
+
+No `grub.cfg` is placed inside the ESP. Ubuntu's signed `gcdx64.efi.signed`
+searches the ISO for `.disk/info`, sets `$root` to the ISO filesystem, and loads
+`($root)/boot/grub/grub.cfg`. `-eltorito-alt-boot -e
+--interval:appended_partition_2:all:: -no-emul-boot` registers the appended ESP
+as an El Torito EFI boot image so CD-ROM style EFI firmware sees it too.
+`-partition_offset 16` makes the ISO friendly to tools that expect a partition
+table offset. The shim and signed GRUB are extracted from the Ubuntu packages
+installed in the chroot (`shim-signed`, `grub-efi-amd64-signed`); this project
+does not ship or re-sign them.
+
+Because shim is Ubuntu's Microsoft-signed first stage and GRUB is Canonical's
+signed second stage, the chain is the one Ubuntu itself uses. **UEFI boot was
+verified in QEMU/KVM with OVMF** (Secure Boot disabled): the 5-entry UEFI
+GRUB menu appears and boots to the GNOME live desktop. **Secure Boot
+enforcement was not verified** — the OVMF `secboot` test setup did not produce
+a usable display — so on a Secure Boot machine the image may be refused. If
+that happens, disable Secure Boot in firmware or use the UEFI settings entry
+and report the message.
+
+## 3. GRUB menu and boot parameters
+
+`config/iso/grub.cfg` provides:
+
+- Default: `linux /casper/vmlinuz boot=casper quiet splash ---` + `/casper/initrd`.
+- Safe graphics: adds `nomodeset`.
+- Persistent live: adds `persistent`; casper stores changes on a partition
+  labelled `casper-rw` on the boot medium.
+- UEFI only (`$grub_platform = efi`): "Boot from next volume" (`exit 1`) and
+  "UEFI Firmware Settings" (`fwsetup`).
+
+The GRUB theme is loaded with `set theme=($root)/boot/grub/themes/votustel/theme.txt`
+and `loadfont unicode`; the theme uses the generated `background.png` and the
+navy/teal palette. The ISO's `boot/grub/fonts/unicode.pf2` comes from
+`grub-common` in the chroot.
+
+`config/iso/loopback.cfg` lets an existing GRUB boot the ISO file from another
+filesystem with `iso-scan/filename=...`.
+
+## 4. Root filesystem overlay (`scripts/assemble-overlay.sh`)
+
+The overlay builder has two modes:
+
+- **`--package`** (safe preview): apps, CLI, branding, wallpapers, themes,
+  icons, three app desktop entries and docs. It never writes `/etc`, Plymouth,
+  GRUB or installer files, so it is safe to install as a `.deb` on a normal
+  Ubuntu 24.04 machine.
+- **`--live`**: everything in `--package`, plus the live overlay
+  (`config/overlay/`), the installer desktop entry, Plymouth theme, installed
+  GRUB theme and Calamares branding images.
+
+Overlay mapping (live):
+
+| Installed path | Source / notes |
+| --- | --- |
+| `/usr/lib/votustel/apps/` | `apps/` (core, shared UI, CSS, three GTK apps), `__pycache__` stripped. |
+| `/usr/lib/votustel/bin/` | `bin/` launchers and symlinks, executable. |
+| `/usr/bin/<tool>` | Symlinks to `/usr/lib/votustel/bin/<tool>` for all 11 names. |
+| `/usr/share/votustel/branding/` | `branding/{logo,wallpapers,icons,generated}`. |
+| `/usr/share/backgrounds/votustel/` | Generated wallpapers. |
+| `/usr/share/themes/Votustel-Dark/` | Derived GNOME Shell + GTK 3/GTK 4 theme, notices. `chroot-setup.sh` copies Yaru-dark's `gtk.gresource` beside the CSS. |
+| `/usr/share/icons/Votustel/` | `index.theme` + `scalable/apps/*.svg` (apps, dock, home/trash and folder icons); icons also in `hicolor/scalable/apps` for fallback. |
+| `/usr/share/applications/` | Three app entries (+ installer entry in live mode). The live overlay also replaces `gnome-ubuntu-panel.desktop` (renamed VOTUSTEL Desktop) and `org.gnome.Epiphany.desktop` (opens the start page). |
+| `/usr/share/pixmaps/` | VOTUSTEL lockups replacing `ubuntu-logo-text.png`, `ubuntu-logo-text-dark.png` and `ubuntu-logo.svg` (live only). |
+| `/usr/share/votustel/start/` | Local offline VOTUSTEL start page: 5 HTML pages + `style.css`. |
+| `/usr/share/doc/votustel-desktop/` | README, LICENSE, LICENSE-ARTWORK, THIRD_PARTY_NOTICES, BRANDING-AUDIT. |
+| `/usr/share/plymouth/themes/votustel/` | Theme file + watermark + 12 animation frames (live only). |
+| `/usr/share/grub/themes/votustel/` | `theme.txt` + `background.png` (live only). |
+| `/etc/...` | `config/overlay/etc` (live only): identity, casper, dconf, GDM, autostart, Calamares, APT, GRUB defaults. |
+| `/etc/calamares/branding/votustel/*.png` | Generated Calamares art (live only). |
+
+Apps find assets in the source tree first and then under
+`/usr/share/votustel/branding/` (`apps/votustel_ui.py: asset_path`). Launchers
+compute the project root from their own real path (`/usr/lib/votustel/bin/..`),
+which is why they live in `/usr/lib/votustel/bin` with `/usr/bin` symlinks.
+
+## 5. Identity and desktop configuration
+
+### OS identity (`/etc`)
+
+- `/etc/os-release`: `PRETTY_NAME="VOTUSTEL Linux 1.0 \"No Signal\""`,
+  `ID=votustel`, `ID_LIKE="ubuntu debian"`, `VERSION_ID="1.0"`,
+  `VERSION="1.0 \"No Signal\""`, `VERSION_CODENAME=noble`,
+  `UBUNTU_CODENAME=noble`. The same file is staged at `/usr/lib/os-release`
+  (Ubuntu's `/etc/os-release` is a symlink to it). `ID_LIKE` and the codenames
+  keep Ubuntu repositories and derivative tooling working; explicit Ubuntu
+  archive origins for `unattended-upgrades` are set in
+  `/etc/apt/apt.conf.d/51unattended-upgrades-votustel` because the distro ID
+  is no longer `ubuntu`. No fake URLs are advertised.
+- `/etc/lsb-release`: `DISTRIB_ID=VOTUSTEL`, `DISTRIB_RELEASE=1.0`,
+  `DISTRIB_CODENAME=no-signal`, `DISTRIB_DESCRIPTION="VOTUSTEL Linux 1.0 \"No Signal\""`.
+  Ubuntu 24.04's `lsb_release` reads `os-release` instead and prints
+  `Codename: noble`.
+- `/etc/votustel/release`: plain key/value identity record.
+- `/etc/issue`, `/etc/issue.net`: branded text with the independent-parody
+  note.
+- `/etc/hostname`: `votustel`; `/etc/hosts` has the matching `127.0.1.1` line.
+- `/etc/casper.conf`: live user `votustel`, full name `VOTUSTEL Live User`,
+  host `votustel-no-signal`, build system `VOTUSTEL Linux`, flavour `VOTUSTEL`.
+
+### dconf and GDM
+
+- `/etc/dconf/profile/user` → `user-db:user`, `system-db:local`.
+  `/etc/dconf/db/local.d/00-votustel` sets `Votustel-Dark` GTK, `Votustel`
+  icons, Cantarell 11 interface/document fonts, DejaVu Sans Mono 12 monospace,
+  dark preference, navy VOTUSTEL wallpaper (`picture-uri` and
+  `picture-uri-dark`), enabled GNOME Shell extensions (user-theme, Ubuntu dock,
+  desktop icons-ng, appindicator), user-theme `Votustel-Dark`, dock favourites
+  including the three VOTUSTEL apps and the installer, the Epiphany
+  `homepage-url` pointing at the local start page, and the default `VOTUSTEL`
+  GNOME Terminal profile.
+- `/etc/dconf/profile/gdm` → `user-db:user`, `system-db:gdm`, plus GDM
+  greeter defaults. `/etc/dconf/db/gdm.d/00-votustel` and
+  `/etc/gdm3/greeter.dconf-defaults` set the GDM logo to the generated 128 px
+  VOTUSTEL mark, `Votustel-Dark` GTK, `Votustel` icons, and the navy login
+  wallpaper (background and screensaver keys).
+- `dconf update` compiles both system databases inside the chroot after the
+  overlay is copied.
+- GDM loads its own greeter theme resource, not the user Shell theme.
+  `scripts/brand-gdm-theme.sh` rebuilds `/usr/share/votustel/branding/gdm-theme.gresource`
+  from Yaru's greeter resource with the VOTUSTEL wallpaper rule and embedded
+  background, then selects it with `update-alternatives` (priority 20).
+
+**`Votustel-Dark` is the default GTK and GNOME Shell theme.** Its GNOME Shell
+CSS layers navy/teal/amber overrides on Yaru's compiled Shell CSS. Its GTK 3
+and GTK 4 `gtk.css` / `gtk-dark.css` import the Yaru-dark stylesheet from
+Yaru's `gtk.gresource` (copied beside the CSS at build time by
+`chroot-setup.sh`) and override the selected/accent colours with VOTUSTEL
+teal. App interiors use `apps/votustel_apps.css` for the VOTUSTEL palette.
+The live overlay also replaces GNOME Settings' `gnome-ubuntu-panel.desktop`
+title with "VOTUSTEL Desktop" and hides Calamares's upstream launcher
+(`NoDisplay=true` in `chroot-setup.sh`). GNOME's Ubuntu session entries keep
+their filenames and `DesktopNames=ubuntu` but their visible names are changed
+to VOTUSTEL Linux.
+
+### GDM autologin
+
+Casper's `15autologin` hook configures GDM to log the live user in
+automatically during a live boot. Installed systems created by Calamares use
+normal GDM login (`doAutologin: false` in `users.conf`).
+
+### Autostart and notifications
+
+`/etc/xdg/autostart/votustel-toast.desktop` runs `/usr/bin/votustel-toast --login`
+25 seconds after GNOME starts, only in GNOME. `toast.py` rotates eight fictional
+messages by `date.toordinal() % 8`, sends with low urgency and a 9-second
+timeout via `notify-send` (`-u low -t 9000`), uses summary
+`Satire: VOTUSTEL: ... (fictional)` and footer
+`Fictional notice. Real system alerts are not affected.`, and records
+`last-toast-date` under `$XDG_STATE_HOME/votustel/` so it appears at most once
+per day. If `notify-send` is missing or fails, it does not block anything; real
+system notifications are untouched.
+
+### Update management
+
+`unattended-upgrades` is installed with `/etc/apt/apt.conf.d/20auto-upgrades`
+(periodic update lists, downloads, autoclean, unattended upgrades). Because
+`/etc/os-release` now uses `ID=votustel`, `/etc/apt/apt.conf.d/51unattended-upgrades-votustel`
+clears `Allowed-Origins` and lists the Ubuntu origins explicitly
+(`Ubuntu:noble`, `Ubuntu:noble-security`, `Ubuntu:noble-updates`, plus the ESM
+origins) and sets `Unattended-Upgrade::DevRelease "false"`. Ubuntu APT sources
+are untouched. GNOME Software, Update Manager, Synaptic and `apt` are all
+present; no snap store is required by the image.
+
+## 6. Plymouth
+
+`branding/plymouth/votustel.plymouth` uses the `two-step` plugin (from
+`plymouth-theme-spinner`, pulled in by `plymouth-themes`), with
+`ImageDir=/usr/share/plymouth/themes/votustel`, background `0x071426` →
+`0x030812`, and progress colour `0x2dd4bf`. The overlay installs
+`watermark.png` and `animation-0001.png` … `animation-0012.png`.
+`chroot-setup.sh` registers the theme with `update-alternatives` and sets the
+`default.plymouth` alternative to `votustel.plymouth` (Ubuntu 24.04's plymouth
+package has no `plymouth-set-default-theme`), writes `FRAMEBUFFER=y` to
+`/etc/initramfs-tools/conf.d/votustel-splash.conf`, and regenerates the
+initramfs so the theme is included.
+
+## 7. Calamares configuration
+
+`config/overlay/etc/calamares/` provides a complete Ubuntu amd64 settings set:
+
+- `settings.conf`: `modules-search: [ local, /usr/lib/x86_64-linux-gnu/calamares/modules ]`,
+  show sequence `welcome → locale → keyboard → partition → users → summary`,
+  exec sequence `partition → mount → unpackfs → machineid → fstab → locale →
+  keyboard → localecfg → users → displaymanager → networkcfg → hwclock →
+  grubcfg → bootloader → packages → umount`, then `finished`; branding
+  `votustel`; `prompt-install: true`; `dont-chroot: false`;
+  `disable-cancel: false`; `disable-cancel-during-exec: true`.
+- `modules/unpackfs.conf`: `source: /cdrom/casper/filesystem.squashfs`,
+  `sourcefs: squashfs`.
+- `modules/bootloader.conf`: GRUB, `grub-install`, `grub-mkconfig`,
+  `efiBootloaderId: votustel`.
+- `modules/displaymanager.conf`: `gdm3`, no basic/sysconfig setup.
+- `modules/users.conf`: no autologin, no root password, sudo group, default
+  groups, `/bin/bash`.
+- `modules/packages.conf`: apt backend, removes `calamares` from the target.
+- `modules/locale.conf`: region Australia, zone Sydney, GeoIP off so the
+  installer does not require a network lookup.
+- `modules/welcome.conf`: GeoIP off, storage/RAM/root checks, no support or
+  donate URLs.
+- `modules/partition.conf`, `mount.conf`, `fstab.conf`, `grubcfg.conf`,
+  `machineid.conf`, `finished.conf`: standard values matching Ubuntu's
+  installer conventions.
+
+Calamares configs were modelled on the Lubuntu 24.04 settings package
+(`calamares-settings-ubuntu-common` / `calamares-settings-lubuntu`) and the
+Calamares 3.3 configuration documentation. Debian's settings package does not
+ship a `locale.conf`, a `keyboard.conf` or a `networkcfg.conf`, which shows
+that Calamares supplies usable defaults for those modules when no file is
+present; this project still supplies `locale.conf` (Australia/Sydney) because
+it sets a non-default value. These configs have been tested end to end in
+QEMU/KVM: erase-disk install to a 25 GiB virtio disk, Finish page, reboot from
+the installed disk and login. `partition.conf` defines an explicit one-
+partition root layout, and the branding uses Calamares' built-in image
+slideshow with the generated `welcome.png`. See [TESTING.md](TESTING.md).
+
+## 8. Applications and core library
+
+`apps/votustel_core/` is stdlib-only Python. GUI modules import GTK 4 and
+libadwaita lazily inside the app entry points, so the core, CLI and tests work
+on machines without PyGObject.
+
+| Module | Responsibility |
+| --- | --- |
+| `identity.py` | Fixed names, version, disclaimers and notice strings (`SIMULATED_NOTICE`, `SATIRE_NOTICE`, `REAL_NOTICE`, `DATA_SAFETY_NOTE`). |
+| `paths.py` | XDG state/config paths (`$XDG_STATE_HOME/votustel`, saved simulated state, reports directory). |
+| `simulated.py` | The five simulated states (`connected`, `limited`, `maintenance`, `outage`, `no_signal`) with descriptions, `SIM-VTS-*` references and the simulated notice. Pure functions, seeded RNG where needed. |
+| `netstate.py` | Real network probe: `ip -j addr`, `ip -j route show default`, `nmcli`, `iw`, `/proc/net/wireless`; parses interface state, addresses, default gateway, Wi-Fi SSID/signal and NetworkManager connectivity. Missing tools produce notes and `unknown`/`route-only`, never fabricated data. |
+| `signal.py` | Real signal readings only: Wi-Fi quality/dBm, Ethernet link speed/duplex, ModemManager (`mmcli`) signal/operator when available. |
+| `speedtest.py` | Real HTTPS measurements: N-byte GET download, N-byte POST upload, repeated small GET latency probes (one unmeasured warm-up), latency mean, jitter (mean absolute difference between consecutive samples) and loss (failed probes / total probes). Pluggable transport for tests; default uses Cloudflare public endpoints. Results carry a real-measurement notice and a separate, clearly satirical comment string. |
+| `support.py` | Fictional queues (`residential`, `mobile`, `outages`, `billing`, `retention`), seeded wait times, queue tickets, keyword-based automated replies with the fixed footer `[Fictional automated reply. No real support agent or AI saw this message.]`, and troubleshooting plans (including honest advice such as contacting a real provider or emergency services for life-threatening issues). |
+| `outage.py` | Deterministic fictional incident board (`SIM-INC-*`), and local Markdown report writer. The report is headed as simulated and appends a clearly separated real-connection section. |
+| `toast.py` | Daily rotating satirical notification plan, dedupe marker, `notify-send` invocation. |
+| `cli.py` | Argument parsing and terminal formatting, dispatched by `argv[0]` or `votustel <command>`. |
+
+### GTK apps
+
+- `apps/votustel_ui.py` centralises the PyGObject imports, CSS loading,
+  header bar, "SIMULATED" banner, cards, key/value rows, buttons, pills and
+  logo widget, resolving repo vs installed paths.
+- `apps/votustel_network_status/app.py` (app id `org.votustel.NetworkStatus`):
+  shows the real connection state and lets the user preview each simulated
+  state with an unmistakable banner and simulated reference code. It does not
+  change NetworkManager state; "simulated" never means "pretend to break the
+  real network".
+- `apps/votustel_support_centre/app.py` (`org.votustel.SupportCentre`):
+  fictional queues, ticket joining, wait times, keyword chat and troubleshooting
+  with the satire notice always visible.
+- `apps/votustel_speed_test/app.py` (`org.votustel.SpeedTest`): runs the real
+  `SpeedTester` on a worker thread, shows download/upload/latency/jitter/loss
+  as real measurements, and displays satirical commentary in a separately
+  labelled area.
+
+The GTK apps are compiled with `compileall` and covered indirectly by the core
+tests, but were **not launched** in the cloud environment (no PyGObject/GTK 4
+or display server). See [TESTING.md](TESTING.md).
+
+### Deliberate non-features
+
+- No content moderation, keyword auto-bans, or filtering. `DATA_SAFETY_NOTE`
+  in `identity.py` and the optional-tools docs say tools must be used only
+  with permission.
+- No fake modifications to NetworkManager, DNS, firewall or system settings.
+- No analytics, telemetry, accounts, or network calls from the simulated
+  support/outage features.
+
+## 9. Signing and release engineering
+
+This project does not have code-signing keys and does not sign packages. The
+ISO's UEFI chain relies on Ubuntu's signed shim and GRUB from the archive.
+Preview `.deb` files are unsigned; install them only if you built them
+yourself or trust the source. `iso/SHA256SUMS.debs` and
+`iso/*.iso.sha256` are plain integrity checks, not signatures.

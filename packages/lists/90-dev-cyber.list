@@ -1,0 +1,31 @@
+# OPTIONAL development and cybersecurity package set.
+# NOT part of the default image. Enable with: scripts/build-iso.sh --with-dev-cyber
+# or install on a running VOTUSTEL machine with: sudo scripts/install-dev-cyber.sh
+#
+# Security tools must be used only on systems and networks where you have
+# permission. VOTUSTEL has no content filter, keyword ban, or moderation tool.
+python3
+python3-pip
+python3-venv
+git
+openssh-client
+wireshark
+nmap
+tcpdump
+docker.io
+docker-compose-v2
+virtualbox-guest-utils
+virtualbox-guest-x11
+build-essential
+gdb
+strace
+ltrace
+net-tools
+dnsutils
+whois
+traceroute
+mtr-tiny
+tmux
+jq
+vim
+binwalk

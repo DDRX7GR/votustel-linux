@@ -1,0 +1,16 @@
+// VOTUSTEL Linux keeps Ubuntu repositories and security updates enabled.
+// /etc/os-release reports ID=votustel, so unattended-upgrades must be told the
+// Ubuntu archive origins explicitly. Ubuntu:noble is the release pocket,
+// Ubuntu:noble-security carries security updates and Ubuntu:noble-updates
+// carries stable updates. Ubuntu's ESM origins stay listed for compatibility.
+#clear Unattended-Upgrade::Allowed-Origins;
+Unattended-Upgrade::Allowed-Origins {
+    "Ubuntu:noble";
+    "Ubuntu:noble-security";
+    "Ubuntu:noble-updates";
+    "UbuntuESMApps:noble-apps-security";
+    "UbuntuESM:noble-infra-security";
+};
+
+// Do not ask distro-info about a distro named "VOTUSTEL" (it only knows Ubuntu).
+Unattended-Upgrade::DevRelease "false";

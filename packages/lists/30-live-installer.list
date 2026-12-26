@@ -1,0 +1,21 @@
+# Live session (casper) and the Calamares installer.
+# casper creates the live user from /etc/casper.conf and handles GDM autologin.
+casper
+user-setup
+initramfs-tools
+plymouth
+plymouth-themes
+squashfs-tools
+rsync
+xfsprogs
+btrfs-progs
+gparted
+calamares
+# Bootloader payloads needed by Calamares when installing to disk:
+grub-common
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+os-prober

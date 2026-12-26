@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>VOTUSTEL No Signal Night</name>
+    <filename>/usr/share/backgrounds/votustel/votustel-no-signal-night.png</filename>
+    <filename-dark>/usr/share/backgrounds/votustel/votustel-no-signal-night.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#071426</pcolor>
+    <scolor>#0b1f38</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>VOTUSTEL South West Dusk</name>
+    <filename>/usr/share/backgrounds/votustel/votustel-south-west-dusk.png</filename>
+    <filename-dark>/usr/share/backgrounds/votustel/votustel-south-west-dusk.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#071426</pcolor>
+    <scolor>#0b1f38</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>VOTUSTEL Signal Grid</name>
+    <filename>/usr/share/backgrounds/votustel/votustel-signal-grid.png</filename>
+    <filename-dark>/usr/share/backgrounds/votustel/votustel-signal-grid.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#071426</pcolor>
+    <scolor>#0b1f38</scolor>
+  </wallpaper>
+</wallpapers>

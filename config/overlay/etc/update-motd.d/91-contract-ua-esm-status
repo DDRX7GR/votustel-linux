@@ -1,0 +1,3 @@
+#!/bin/sh
+# VOTUSTEL Linux does not advertise Ubuntu Pro / ESM status at login.
+exit 0

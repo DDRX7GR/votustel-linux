@@ -1,0 +1,12 @@
+/* VOTUSTEL Linux GTK 3 theme.
+ * Loads the GPL-3.0-or-later Yaru-dark GTK stylesheet installed from Ubuntu's
+ * yaru-theme-gtk package (see ../NOTICE.md) and layers VOTUSTEL accent colours
+ * on top. The Yaru gtk.gresource is copied beside this file at build time. */
+@import url("resource:///com/ubuntu/themes/Yaru-dark/3.0/gtk.css");
+
+/* VOTUSTEL overrides: signal teal replaces Ubuntu orange for selected items. */
+@define-color theme_selected_bg_color #2dd4bf;
+@define-color theme_selected_fg_color #04211e;
+@define-color theme_unfocused_selected_bg_color #2dd4bf;
+@define-color theme_unfocused_selected_fg_color #04211e;
+@define-color success_color #2dd4bf;

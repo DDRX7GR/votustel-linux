@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VOTUSTEL Network Status</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="masthead">
+      <img class="logo" src="../branding/generated/logo/votustel-logo-480.png" width="480" height="120" alt="VOTUSTEL">
+      <span class="badge">Network</span>
+    </header>
+
+    <h1>VOTUSTEL Network Status</h1>
+    <p class="lede">Real connection details from your computer, layered with five satirical VOTUSTEL network states.</p>
+    <div class="rule" aria-hidden="true"></div>
+
+    <article class="panel">
+      <h2>Open the app</h2>
+      <p>Click the signal-arc icon in the dock, or run:</p>
+      <pre><code>votustel-network-status</code></pre>
+
+      <h2>What it shows</h2>
+      <ul>
+        <li><strong>Real data:</strong> interfaces, addresses, routes, Wi-Fi details and NetworkManager state from <code>ip</code>, <code>iw</code>, <code>nmcli</code> and <code>/proc/net/wireless</code>.</li>
+        <li><strong>Simulated states:</strong> Connected, Limited connectivity, Maintenance in progress, Unexpected outage and No signal. Every simulated state is labelled <code>SIMULATED - not your real connection</code>.</li>
+      </ul>
+
+      <h2>Command line</h2>
+      <pre><code>votustel-status
+votustel-status --state outage --save
+votustel-signal
+votustel-outage</code></pre>
+      <p><code>--save</code> stores the chosen simulated state for the apps and later runs. Real connectivity commands such as <code>ip addr</code> and <code>nmcli device status</code> are unaffected.</p>
+
+      <div class="notice">
+        <strong>Satire only.</strong> The carrier states are fictional. For real networking, use the Network panel in Settings or the commands above.
+      </div>
+
+      <div class="links">
+        <a href="index.html">&larr; VOTUSTEL Start</a>
+        <a href="support.html">Support Centre</a>
+        <a href="speedtest.html">Speed Test</a>
+      </div>
+    </article>
+
+    <footer>
+      <span>VOTUSTEL Linux 1.0 &ldquo;No Signal&rdquo;</span>
+      <span>Bookmark: VOTUSTEL Network Status</span>
+    </footer>
+  </main>
+</body>
+</html>

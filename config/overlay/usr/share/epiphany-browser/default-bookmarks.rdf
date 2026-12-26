@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RDF:RDF xmlns:RDF="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:NC="http://home.netscape.com/NC-rdf#">
+  <RDF:Seq RDF:about="NC:BookmarksRoot">
+    <RDF:li RDF:resource="file:///usr/share/votustel/start/index.html"/>
+    <RDF:li RDF:resource="file:///usr/share/votustel/start/network.html"/>
+    <RDF:li RDF:resource="file:///usr/share/votustel/start/support.html"/>
+    <RDF:li RDF:resource="file:///usr/share/votustel/start/speedtest.html"/>
+    <RDF:li RDF:resource="file:///usr/share/votustel/start/about.html"/>
+  </RDF:Seq>
+  <rdf:Description RDF:about="file:///usr/share/votustel/start/index.html" NC:title="VOTUSTEL Start"/>
+  <rdf:Description RDF:about="file:///usr/share/votustel/start/network.html" NC:title="VOTUSTEL Network Status"/>
+  <rdf:Description RDF:about="file:///usr/share/votustel/start/support.html" NC:title="VOTUSTEL Support Centre"/>
+  <rdf:Description RDF:about="file:///usr/share/votustel/start/speedtest.html" NC:title="VOTUSTEL Speed Test"/>
+  <rdf:Description RDF:about="file:///usr/share/votustel/start/about.html" NC:title="About VOTUSTEL Linux"/>
+</RDF:RDF>

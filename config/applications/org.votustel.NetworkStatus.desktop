@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VOTUSTEL Network Status
+GenericName=Network Status
+Comment=Simulated VOTUSTEL network states beside your real connection details
+Exec=/usr/bin/votustel-network-status
+Icon=org.votustel.NetworkStatus
+Terminal=false
+Categories=Network;Utility;
+Keywords=network;status;signal;outage;simulated;parody;
+StartupNotify=true

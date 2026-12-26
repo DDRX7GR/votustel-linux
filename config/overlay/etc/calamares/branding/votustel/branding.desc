@@ -1,0 +1,25 @@
+# VOTUSTEL Calamares branding. Images are generated from original VOTUSTEL SVG sources.
+---
+componentName: votustel
+windowExpanding: fullscreen
+strings:
+    productName:         VOTUSTEL Linux
+    shortProductName:    VOTUSTEL
+    version:             1.0 "No Signal"
+    shortVersion:        "1.0"
+    versionedName:       VOTUSTEL Linux 1.0 "No Signal"
+    shortVersionedName:  VOTUSTEL 1.0
+    bootloaderEntryName: VOTUSTEL Linux
+images:
+    productLogo:         "logo.png"
+    productIcon:         "icon.png"
+    productWelcome:      "welcome.png"
+# Calamares 3.3 requires the slideshow key. The built-in image slideshow
+# needs no extra QML modules and shows the branded welcome image.
+slideshow:
+    - "/etc/calamares/branding/votustel/welcome.png"
+style:
+    SidebarBackground:      "#071426"
+    SidebarText:            "#f4f8fc"
+    SidebarTextCurrent:     "#5eead4"
+    SidebarBackgroundCurrent: "#0b1f38"

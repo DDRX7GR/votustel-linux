@@ -1,0 +1,27 @@
+VOTUSTEL dev + cybersecurity tools (optional metapackage)
+==========================================================
+
+This package installs the tools listed in packages/lists/90-dev-cyber.list:
+
+  Python 3 (python3, pip, venv), Git, OpenSSH client, Wireshark, Nmap,
+  tcpdump, Docker (docker.io + compose v2), VirtualBox guest utilities,
+  build-essential, gdb, strace, ltrace, net-tools, dnsutils, whois,
+  traceroute, mtr-tiny, tmux, jq, vim, and binwalk.
+
+Rules
+-----
+* Use security tools only on systems and networks where you have permission.
+* Capturing other people's traffic or scanning networks without permission can
+  be unlawful.
+* VirtualBox guest utilities only help inside a VirtualBox virtual machine;
+  they do nothing on bare metal.
+* Docker's service can be enabled with: sudo systemctl enable --now docker
+  Add your user to the docker group only if you understand that docker group
+  membership is effectively root-level access.
+
+This metapackage is not installed in the default VOTUSTEL Linux image. Enable it
+while building with `scripts/build-iso.sh --with-dev-cyber`, or install it on a
+running VOTUSTEL system with `sudo scripts/install-dev-cyber.sh`.
+
+VOTUSTEL Linux contains no content filter, keyword auto-ban, or moderation
+tool. It is not a moderation product.

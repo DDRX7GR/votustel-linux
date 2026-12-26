@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VOTUSTEL Speed Test
+GenericName=Speed Test
+Comment=Real download, upload, latency, jitter and probe-loss measurements
+Exec=/usr/bin/votustel-speed-test
+Icon=org.votustel.SpeedTest
+Terminal=false
+Categories=Network;Utility;
+Keywords=speed;test;latency;jitter;download;upload;
+StartupNotify=true

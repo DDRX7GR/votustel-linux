@@ -1,0 +1,231 @@
+/* VOTUSTEL application styling for GTK 4 / libadwaita.
+ * The palette matches the VOTUSTEL shell theme: deep navy, signal teal,
+ * attention amber. This file styles only VOTUSTEL's own app widgets; the
+ * desktop keeps the upstream Yaru-dark GTK theme for third-party apps. */
+
+.vt-header {
+  padding: 18px 24px 16px 24px;
+  background-color: #061426;
+  border-bottom: 1px solid #1b3a5a;
+}
+
+.vt-title {
+  font-size: 21px;
+  font-weight: 800;
+  color: #f4f8fc;
+}
+
+.vt-subtitle {
+  font-size: 13px;
+  color: #8fb0cf;
+}
+
+.vt-card {
+  background-color: #0b1f38;
+  border: 1px solid #1d3c5c;
+  border-radius: 18px;
+  padding: 20px;
+}
+
+.vt-card-sim {
+  background-color: #0d223d;
+  border: 1px solid #38506e;
+}
+
+.vt-card-satire {
+  background-color: #1b2335;
+  border: 1px solid #8a5a1f;
+}
+
+.vt-card-real {
+  background-color: #08202a;
+  border: 1px solid #1f5b63;
+}
+
+.vt-card-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #f4f8fc;
+}
+
+.vt-heading {
+  font-size: 28px;
+  font-weight: 900;
+  color: #f4f8fc;
+}
+
+.vt-body {
+  font-size: 14px;
+  color: #c8d8e8;
+}
+
+.vt-muted {
+  font-size: 12px;
+  color: #86a3c0;
+}
+
+.vt-footer {
+  font-size: 12px;
+  color: #7f9ab7;
+}
+
+.vt-kv-key {
+  font-size: 13px;
+  font-weight: 700;
+  color: #87a7c5;
+}
+
+.vt-kv-value {
+  font-size: 14px;
+  color: #edf5fc;
+}
+
+.vt-banner {
+  border-radius: 14px;
+  padding: 11px 14px;
+  border: 1px solid #38506e;
+  background-color: #10263f;
+  color: #dbe9f6;
+}
+
+.vt-banner-sim {
+  background-color: #302713;
+  border-color: #9a6b22;
+  color: #fde7bf;
+}
+
+.vt-banner-satire {
+  background-color: #302713;
+  border-color: #9a6b22;
+  color: #fde7bf;
+}
+
+.vt-banner-real {
+  background-color: #0b2b30;
+  border-color: #1f6f72;
+  color: #c9f7ee;
+}
+
+.vt-banner-error {
+  background-color: #351b22;
+  border-color: #a3444f;
+  color: #fecaca;
+}
+
+.vt-banner-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vt-pill {
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid #38506e;
+  background-color: #122c4a;
+  color: #dbe9f6;
+}
+
+.vt-pill-sim {
+  background-color: #3d2e12;
+  border-color: #a6752a;
+  color: #fcd38a;
+}
+
+.vt-pill-satire {
+  background-color: #3d2e12;
+  border-color: #a6752a;
+  color: #fcd38a;
+}
+
+.vt-pill-real {
+  background-color: #0d3438;
+  border-color: #1f7a7d;
+  color: #8ff0e2;
+}
+
+.vt-pill-ok {
+  background-color: #0d3438;
+  border-color: #1f7a7d;
+  color: #8ff0e2;
+}
+
+.vt-pill-warning {
+  background-color: #3d2e12;
+  border-color: #a6752a;
+  color: #fcd38a;
+}
+
+.vt-pill-info {
+  background-color: #122f52;
+  border-color: #2c5d8f;
+  color: #b9d9fb;
+}
+
+.vt-pill-error {
+  background-color: #3d1a22;
+  border-color: #a3444f;
+  color: #fecaca;
+}
+
+.vt-kpi {
+  background-color: #06182e;
+  border: 1px solid #1d3c5c;
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.vt-kpi-value {
+  font-size: 27px;
+  font-weight: 900;
+  color: #f4f8fc;
+}
+
+.vt-kpi-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8fb0cf;
+}
+
+.vt-kpi-note {
+  font-size: 11px;
+  color: #7f9ab7;
+}
+
+.vt-chat {
+  background-color: #061324;
+  border: 1px solid #1d3c5c;
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 14px;
+  color: #e6f0fa;
+}
+
+.vt-step-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #f4f8fc;
+}
+
+.vt-prompt {
+  font-size: 12px;
+  font-weight: 800;
+  color: #5eead4;
+  letter-spacing: 0.6px;
+}
+
+.vt-dropdown {
+  min-width: 260px;
+}
+
+.vt-small-button {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.vt-satire-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fde7bf;
+}

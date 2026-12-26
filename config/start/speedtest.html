@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VOTUSTEL Speed Test</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="masthead">
+      <img class="logo" src="../branding/generated/logo/votustel-logo-480.png" width="480" height="120" alt="VOTUSTEL">
+      <span class="badge">Speed</span>
+    </header>
+
+    <h1>VOTUSTEL Speed Test</h1>
+    <p class="lede">A real connection measurement with satirical commentary. The numbers are genuine; the attitude is not.</p>
+    <div class="rule" aria-hidden="true"></div>
+
+    <article class="panel">
+      <h2>Open the app</h2>
+      <p>Click the gauge icon in the dock, or run:</p>
+      <pre><code>votustel-speed-test</code></pre>
+
+      <h2>What it measures</h2>
+      <ul>
+        <li>Real HTTPS download and upload transfers, latency, jitter and failed-probe rate against Cloudflare's public speed endpoints at <code>speed.cloudflare.com</code>.</li>
+        <li>Real results are shown separately from the parody commentary.</li>
+        <li>The test needs a working internet connection and sends data to Cloudflare while it runs.</li>
+      </ul>
+
+      <h2>Command line</h2>
+      <pre><code>votustel-speedtest
+votustel-speedtest --no-commentary
+votustel-speedtest --json
+votustel-speedtest --download-bytes 20000000 --upload-bytes 5000000</code></pre>
+      <p>Defaults are 10 MB down, 2 MB up and six latency probes plus one warm-up probe.</p>
+
+      <div class="notice">
+        <strong>Mixed reality.</strong> The speed figures come from real transfers. The VOTUSTEL carrier comments are satire and do not change the measurements.
+      </div>
+
+      <div class="links">
+        <a href="index.html">&larr; VOTUSTEL Start</a>
+        <a href="network.html">Network Status</a>
+        <a href="support.html">Support Centre</a>
+      </div>
+    </article>
+
+    <footer>
+      <span>VOTUSTEL Linux 1.0 &ldquo;No Signal&rdquo;</span>
+      <span>Bookmark: VOTUSTEL Speed Test</span>
+    </footer>
+  </main>
+</body>
+</html>

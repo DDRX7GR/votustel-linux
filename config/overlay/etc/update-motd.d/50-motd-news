@@ -1,0 +1,3 @@
+#!/bin/sh
+# VOTUSTEL Linux does not fetch Ubuntu's remote MOTD news feed.
+exit 0

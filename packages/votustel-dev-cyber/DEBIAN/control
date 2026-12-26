@@ -1,0 +1,15 @@
+Package: votustel-dev-cyber
+Version: 1.0.0
+Section: metapackages
+Priority: optional
+Architecture: all
+Maintainer: VOTUSTEL Linux contributors <noreply@votustel.invalid>
+Depends: python3, python3-pip, python3-venv, git, openssh-client, wireshark, nmap, tcpdump, docker.io, docker-compose-v2, virtualbox-guest-utils, virtualbox-guest-x11, build-essential, gdb, strace, ltrace, net-tools, dnsutils, whois, traceroute, mtr-tiny, tmux, jq, vim, binwalk
+Installed-Size: 20
+Description: optional development and cybersecurity tools for VOTUSTEL Linux
+ Metapackage that installs Python 3, Git, OpenSSH client, Wireshark, Nmap,
+ tcpdump, Docker, VirtualBox guest utilities, and common administrator
+ tools. It is NOT part of the default VOTUSTEL image.
+ .
+ Use security tools only on systems and networks where you have permission.
+ This package performs no content filtering, keyword banning, or moderation.

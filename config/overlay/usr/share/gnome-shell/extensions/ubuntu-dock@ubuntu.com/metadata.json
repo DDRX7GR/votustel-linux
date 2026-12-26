@@ -1,0 +1,13 @@
+{
+"shell-version": [
+    "45",
+    "46"
+],
+"uuid": "ubuntu-dock@ubuntu.com",
+"name": "VOTUSTEL Dock",
+"description": "A dock for the GNOME Shell, tuned for VOTUSTEL Linux. Based on Ubuntu Dock, a modified version of Dash To Dock.",
+"original-author": "micxgx@gmail.com",
+"url": "https://micheleg.github.io/dash-to-dock/",
+"gettext-domain": "dashtodock",
+"version": 90
+}

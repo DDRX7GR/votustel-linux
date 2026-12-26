@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VOTUSTEL Satirical Notification
+Comment=Shows at most one clearly labelled, low-urgency satirical notification per day
+Exec=/usr/bin/votustel-toast --login
+Icon=org.votustel.SupportCentre
+Terminal=false
+NoDisplay=true
+OnlyShowIn=GNOME;
+X-GNOME-Autostart-Delay=25
+X-GNOME-Autostart-enabled=true

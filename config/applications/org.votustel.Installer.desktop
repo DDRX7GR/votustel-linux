@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Install VOTUSTEL Linux
+GenericName=Installer
+Comment=Install VOTUSTEL Linux 1.0 "No Signal" to disk with Calamares
+Exec=pkexec env DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY QT_QPA_PLATFORM=xcb calamares
+TryExec=calamares
+Icon=org.votustel.Installer
+Terminal=false
+Categories=System;
+Keywords=install;installer;calamares;disk;
+StartupNotify=true

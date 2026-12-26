@@ -1,0 +1,21 @@
+#!/bin/sh
+# Refresh desktop, icon, and MIME caches after installing the preview package.
+set -e
+
+if [ "$1" = "configure" ]; then
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database -q /usr/share/applications || true
+    fi
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f -t /usr/share/icons/Votustel >/dev/null 2>&1 || true
+        gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+    fi
+    if command -v update-mime-database >/dev/null 2>&1; then
+        update-mime-database /usr/share/mime >/dev/null 2>&1 || true
+    fi
+    if command -v dconf >/dev/null 2>&1; then
+        dconf update >/dev/null 2>&1 || true
+    fi
+fi
+
+exit 0

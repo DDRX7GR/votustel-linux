@@ -1,0 +1,29 @@
+[Icon Theme]
+Name=Votustel
+Comment=Original VOTUSTEL app and action icons with Yaru, Adwaita and hicolor fallbacks
+Inherits=Yaru,Adwaita,hicolor
+Directories=scalable/apps,scalable/actions,scalable/places
+
+[scalable/apps]
+Size=128
+Scale=1
+Type=Scalable
+MaxSize=512
+MinSize=16
+Context=Applications
+
+[scalable/actions]
+Size=16
+Scale=1
+Type=Scalable
+MaxSize=512
+MinSize=8
+Context=Actions
+
+[scalable/places]
+Size=16
+Scale=1
+Type=Scalable
+MaxSize=512
+MinSize=8
+Context=Places

@@ -1,0 +1,24 @@
+# GDM login screen / greeter defaults for VOTUSTEL Linux.
+[org/gnome/login-screen]
+logo='/usr/share/votustel/branding/generated/logo/votustel-mark-128.png'
+logo-text='VOTUSTEL Linux'
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+gtk-theme='Votustel-Dark'
+icon-theme='Votustel'
+font-name='Cantarell 11'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/votustel/votustel-no-signal-night.png'
+picture-uri-dark='file:///usr/share/backgrounds/votustel/votustel-no-signal-night.png'
+picture-options='zoom'
+primary-color='#071426'
+secondary-color='#071426'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/votustel/votustel-no-signal-night.png'
+picture-uri-dark='file:///usr/share/backgrounds/votustel/votustel-no-signal-night.png'
+picture-options='zoom'
+primary-color='#071426'
+secondary-color='#071426'
