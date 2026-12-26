@@ -68,6 +68,7 @@ done
 echo "[chroot] fixing ownership of staged theme, icon and desktop files"
 for d in /usr/share/themes/Votustel-Dark /usr/share/icons/Votustel \
          /usr/share/icons/hicolor/scalable/apps /usr/share/votustel \
+         /usr/lib/votustel /usr/lib/votustel-updater \
          /usr/share/backgrounds/votustel /usr/share/applications \
          /usr/share/pixmaps /usr/share/gnome-background-properties \
          /usr/share/epiphany-browser /usr/share/plymouth/themes/votustel \

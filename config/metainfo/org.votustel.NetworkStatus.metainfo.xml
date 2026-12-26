@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.votustel.NetworkStatus</id>
+  <name>VOTUSTEL Network Status</name>
+  <summary>Simulated VOTUSTEL network states beside your real connection details</summary>
+  <developer id="org.votustel">
+    <name>VOTUSTEL Linux contributors</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <categories>
+    <category>Network</category>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <description>
+    <p>
+      VOTUSTEL Network Status is a small parody app for VOTUSTEL Linux. It shows
+      simulated VOTUSTEL network states beside the real connection details of
+      your computer.
+    </p>
+    <p>
+      The simulated network states are display-only entertainment and are
+      labelled as simulated. The app does not change your network connection
+      and does not send telemetry.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.votustel.NetworkStatus.desktop</launchable>
+  <icon type="stock">org.votustel.NetworkStatus</icon>
+  <url type="homepage">https://github.com/DDRX7GR/votustel-linux</url>
+  <provides>
+    <binary>votustel-network-status</binary>
+  </provides>
+  <releases>
+    <release version="1.0.1" date="2026-12-26"/>
+  </releases>
+</component>

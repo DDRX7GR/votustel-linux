@@ -6,9 +6,9 @@ distribution. It is not connected with any real telecommunications company.
 
 NAME = "VOTUSTEL Linux"
 SHORT_NAME = "VOTUSTEL"
-CODENAME = "No Signal"
-VERSION = "1.0.0"
-DISPLAY_VERSION = "1.0"
+CODENAME = "kit"
+VERSION = "1.0.1"
+DISPLAY_VERSION = "1.0.1"
 BASE = "Ubuntu 24.04 LTS (noble), x86_64"
 UPSTREAM = "Ubuntu 24.04 LTS and GNOME 46"
 

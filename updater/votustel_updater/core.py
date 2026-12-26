@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 PROJECT_URL = "https://github.com/DDRX7GR/votustel-linux"
-V1_RELEASE_URL = "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0"
+V1_RELEASE_URL = "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1"
 RELEASES_API_URL = (
     "https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30"
 )
@@ -42,7 +42,7 @@ DISCLAIMER_LINE = (
     "with Vodafone, Optus or Telstra"
 )
 
-USER_AGENT = "VOTUSTEL-Updater/1.0"
+USER_AGENT = "VOTUSTEL-Updater/1.0.1"
 DEFAULT_TIMEOUT = 20.0
 DOWNLOAD_TIMEOUT = 300.0
 INSTALL_TIMEOUT = 600.0

@@ -61,7 +61,7 @@ def test_all_command_help_and_launcher_help(tmp_path: Path):
         assert command in proc.stdout
     proc = run_cli(tmp_path, "votustel", "--version")
     assert proc.returncode == 0
-    assert 'VOTUSTEL Linux 1.0 "No Signal"' in proc.stdout
+    assert 'VOTUSTEL Linux 1.0.1 "kit"' in proc.stdout
 
 
 def test_status_json_saves_state_and_launcher_reuses_it(tmp_path: Path):
@@ -317,7 +317,8 @@ def test_about_cli(tmp_path: Path):
     assert proc.returncode == 0
     data = json.loads(proc.stdout)
     assert data["name"] == "VOTUSTEL Linux"
-    assert data["codename"] == "No Signal"
+    assert data["codename"] == "kit"
+    assert data["version"] == "1.0.1"
     assert "not affiliated" in data["disclaimer"]
     assert "Ubuntu 24.04 LTS" in data["base"]
     assert "permission" in data["data_safety_note"]

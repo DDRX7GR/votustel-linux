@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the VOTUSTEL Linux 1.0 "No Signal" live/installer ISO (amd64, hybrid BIOS/UEFI).
+# Build the VOTUSTEL Linux 1.0.1 "kit" live/installer ISO (amd64, hybrid BIOS/UEFI).
 #
 # Usage:
 #   scripts/build-iso.sh --prepare            no root needed: render assets and
@@ -28,9 +28,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.0"
-ISO_NAME="VOTUSTEL-Linux-1.0-amd64.iso"
-ISO_LABEL="VOTUSTEL 1.0 amd64"
+VERSION="1.0.1"
+ISO_NAME="VOTUSTEL-Linux-1.0.1-amd64.iso"
+ISO_LABEL="VOTUSTEL 1.0.1 amd64"
 MIRROR="${VOTUSTEL_UBUNTU_MIRROR:-http://archive.ubuntu.com/ubuntu}"
 SECURITY_MIRROR="${VOTUSTEL_UBUNTU_SECURITY_MIRROR:-http://security.ubuntu.com/ubuntu}"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1767225600}"
@@ -76,10 +76,11 @@ done
 cleanup_mounts() {
     set +e
     if [[ "$MOUNTS_DONE" == "1" ]]; then
-        umount "$CHROOT/sys" 2>/dev/null
-        umount "$CHROOT/proc" 2>/dev/null
-        umount "$CHROOT/dev/pts" 2>/dev/null
-        umount "$CHROOT/dev" 2>/dev/null
+        # Lazy unmount detaches the whole rbind subtree (including pts, shm,
+        # mqueue and cgroup mounts) before the chroot is removed or squashed.
+        umount -l "$CHROOT/dev" 2>/dev/null
+        umount -l "$CHROOT/proc" 2>/dev/null
+        umount -l "$CHROOT/sys" 2>/dev/null
         MOUNTS_DONE=0
     fi
 }
@@ -174,7 +175,8 @@ if [[ "$RESUME" == "1" ]]; then
     rm -rf "$ISODIR" "$WORK"
     mkdir -p "$WORK"
     rm -f "$CHROOT/tmp/votustel-chroot-setup.sh" "$CHROOT/tmp/votustel-eltorito.img" \
-          "$CHROOT/tmp/votustel-dev-cyber.deb"
+          "$CHROOT/tmp/votustel-dev-cyber.deb" \
+          "$CHROOT/tmp/votustel-desktop_1.0.1_all.deb" "$CHROOT/tmp/votustel-updater_1.0.1_all.deb"
     # The chroot may have been left without a resolver or policy-rc.d by an interruption.
     [[ -f "$CHROOT/usr/sbin/policy-rc.d" ]] || { printf '#!/bin/sh\nexit 101\n' > "$CHROOT/usr/sbin/policy-rc.d"; chmod 0755 "$CHROOT/usr/sbin/policy-rc.d"; }
     rm -f "$CHROOT/etc/resolv.conf"
@@ -207,10 +209,12 @@ fi
 
 log "Stage 4/8: mounting virtual filesystems in the chroot"
 cleanup_mounts
-mount --bind /dev "$CHROOT/dev"
-mount --bind /dev/pts "$CHROOT/dev/pts"
+# --rbind also works when the build runs as root inside an unprivileged user
+# namespace (where a plain bind mount of devtmpfs/sysfs is not permitted).
+mount --rbind /dev "$CHROOT/dev"
+mount --rbind /dev/pts "$CHROOT/dev/pts"
 mount --bind /proc "$CHROOT/proc"
-mount --bind /sys "$CHROOT/sys"
+mount --rbind /sys "$CHROOT/sys"
 MOUNTS_DONE=1
 
 packages_from() {
@@ -255,12 +259,33 @@ for must in usr/bin/python3 usr/bin/gnome-shell usr/bin/calamares \
     [[ -e "$CHROOT/$must" ]] || die "expected file missing from chroot after package install: /$must"
 done
 
+log "Stage 5b/8: building and installing VOTUSTEL packages into the image"
+if ! bash "$ROOT/scripts/build-deb.sh" --no-render >"$LOG_DIR/build-deb.log" 2>&1; then
+    tail -n 60 "$LOG_DIR/build-deb.log" >&2
+    die "building the VOTUSTEL .deb packages failed (log: $LOG_DIR/build-deb.log)"
+fi
+desktop_deb="$OUTDIR/votustel-desktop_1.0.1_all.deb"
+updater_deb="$OUTDIR/votustel-updater_1.0.1_all.deb"
+for deb in "$desktop_deb" "$updater_deb"; do
+    [[ -f "$deb" ]] || die "missing built package: $deb"
+    install -m 0644 "$deb" "$CHROOT/tmp/$(basename "$deb")"
+done
+if ! chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+        apt-get install -y --no-install-recommends \
+        "/tmp/$(basename "$desktop_deb")" "/tmp/$(basename "$updater_deb")" \
+        >"$LOG_DIR/votustel-packages-install.log" 2>&1; then
+    tail -n 80 "$LOG_DIR/votustel-packages-install.log" >&2
+    die "installing votustel-desktop/votustel-updater into the chroot failed (log: $LOG_DIR/votustel-packages-install.log)"
+fi
+rm -f "$CHROOT/tmp/$(basename "$desktop_deb")" "$CHROOT/tmp/$(basename "$updater_deb")"
+echo "    installed votustel-desktop and votustel-updater 1.0.1 into the live/installed image"
+
 if [[ "$WITH_DEV_CYBER" == "1" ]]; then
-    log "Stage 5b/8: adding the optional dev/cyber metapackage"
+    log "Stage 5c/8: adding the optional dev/cyber metapackage"
     dpkg-deb --root-owner-group --build "$ROOT/packages/votustel-dev-cyber" \
-        "$WORK/votustel-dev-cyber_1.0.0_all.deb" >"$LOG_DIR/dev-cyber-deb.log" 2>&1 \
+        "$WORK/votustel-dev-cyber_1.0.1_all.deb" >"$LOG_DIR/dev-cyber-deb.log" 2>&1 \
         || die "could not build votustel-dev-cyber metapackage"
-    install -m 0644 "$WORK/votustel-dev-cyber_1.0.0_all.deb" "$CHROOT/tmp/votustel-dev-cyber.deb"
+    install -m 0644 "$WORK/votustel-dev-cyber_1.0.1_all.deb" "$CHROOT/tmp/votustel-dev-cyber.deb"
     if ! chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive dpkg -i /tmp/votustel-dev-cyber.deb \
             >"$LOG_DIR/dev-cyber-install.log" 2>&1; then
         tail -n 40 "$LOG_DIR/dev-cyber-install.log" >&2
@@ -278,8 +303,15 @@ for must in usr/share/plymouth/themes/votustel/votustel.plymouth \
             etc/dconf/db/local.d/00-votustel etc/calamares/settings.conf etc/casper.conf \
             usr/share/themes/Votustel-Dark/gnome-shell/gnome-shell.css \
             usr/share/applications/org.votustel.NetworkStatus.desktop \
+            usr/share/applications/org.votustel.QuickFix.desktop \
+            usr/share/applications/org.votustel.Updater.desktop \
+            usr/share/metainfo/org.votustel.Updater.metainfo.xml \
+            usr/share/metainfo/org.votustel.QuickFix.metainfo.xml \
+            usr/share/doc/votustel-desktop/copyright \
+            usr/share/doc/votustel-updater/copyright \
             usr/libexec/votustel-installer \
-            usr/bin/votustel-status usr/bin/votustel-network-status; do
+            usr/bin/votustel-status usr/bin/votustel-network-status \
+            usr/bin/votustel-quick-fix usr/bin/votustel-updater; do
     # /usr/bin/votustel-* are absolute symlinks into /usr/lib/votustel, so
     # they are valid only inside the chroot and must be checked with -L.
     [[ -e "$CHROOT/$must" || -L "$CHROOT/$must" ]] \
@@ -367,7 +399,7 @@ install -m 0644 "$ROOT/branding/generated/grub/background.png" "$ISODIR/boot/gru
 install -m 0644 "$ROOT/config/iso/grub.cfg" "$ISODIR/boot/grub/grub.cfg"
 install -m 0644 "$ROOT/config/iso/loopback.cfg" "$ISODIR/boot/grub/loopback.cfg"
 install -m 0644 "$ROOT/config/iso/README" "$ISODIR/README"
-printf 'VOTUSTEL Linux 1.0 "No Signal" - Release amd64 (Ubuntu 24.04 LTS base)\n' > "$ISODIR/.disk/info"
+printf 'VOTUSTEL Linux 1.0.1 "kit" - Release amd64 (Ubuntu 24.04 LTS base)\n' > "$ISODIR/.disk/info"
 : > "$ISODIR/.disk/base_installable"
 
 # The installed-system disk gets the squashfs size for casper's sanity checks.
@@ -385,7 +417,7 @@ if ! env -u SOURCE_DATE_EPOCH mksquashfs "$CHROOT" "$ISODIR/casper/filesystem.sq
     tail -n 30 "$LOG_DIR/mksquashfs.log" >&2
     die "mksquashfs failed (log: $LOG_DIR/mksquashfs.log)"
 fi
-install -m 0644 "$WORK/filesystem.manifest" "$OUTDIR/VOTUSTEL-Linux-1.0-amd64.manifest"
+install -m 0644 "$WORK/filesystem.manifest" "$OUTDIR/VOTUSTEL-Linux-1.0.1-amd64.manifest"
 
 # ---------------------------------------------------------------------------
 # EFI System Partition image (appended GPT partition 2) with Ubuntu's signed
@@ -432,7 +464,7 @@ rm -f "$ISO_PATH"
 if ! xorriso -as mkisofs \
         -J -joliet-long -l -r \
         -V "$ISO_LABEL" \
-        -A "VOTUSTEL Linux 1.0 No Signal amd64" \
+        -A "VOTUSTEL Linux 1.0.1 kit amd64" \
         -publisher "VOTUSTEL Linux contributors" \
         -b boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table \
         --grub2-boot-info --grub2-mbr "$WORK/boot_hybrid.img" \
@@ -455,7 +487,7 @@ cat <<EOF
 Outputs:
   ISO:        $ISO_PATH
   SHA-256:    $OUTDIR/$ISO_NAME.sha256
-  Packages:   $OUTDIR/VOTUSTEL-Linux-1.0-amd64.manifest
+  Packages:   $OUTDIR/VOTUSTEL-Linux-1.0.1-amd64.manifest
   Logs:       $LOG_DIR/
 
 Test it in a VM (see README.md):

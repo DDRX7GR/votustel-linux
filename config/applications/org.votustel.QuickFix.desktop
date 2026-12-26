@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VOTUSTEL Quick Fix
+GenericName=Quick Fix
+Comment=Show real network details, refresh them and restart networking
+Exec=/usr/bin/votustel-quick-fix
+Icon=org.votustel.QuickFix
+Terminal=false
+Categories=Network;System;Utility;
+Keywords=network;ip;gateway;dns;wifi;refresh;restart;fix;
+StartupNotify=true

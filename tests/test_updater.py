@@ -420,7 +420,7 @@ def test_install_update_runs_command_and_reports_success_or_failure(tmp_path: Pa
 
 def test_links_disclaimer_and_ui_source_contract():
     assert PROJECT_URL == "https://github.com/DDRX7GR/votustel-linux"
-    assert V1_RELEASE_URL == "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0"
+    assert V1_RELEASE_URL == "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1"
     assert DISCLAIMER_LINE == (
         "SIMULATED telco branding, free non-commercial fan project, not affiliated "
         "with Vodafone, Optus or Telstra"
@@ -472,12 +472,20 @@ def test_updater_desktop_metadata_icon_and_package_control():
 
     metainfo = (UPDATER / "org.votustel.Updater.metainfo.xml").read_text(encoding="utf-8")
     assert "<id>org.votustel.Updater</id>" in metainfo
+    assert "<project_license>MIT</project_license>" in metainfo
+    assert "<category>Utility</category>" in metainfo
+    assert '<content_rating type="oars-1.1"/>' in metainfo
     assert "<icon type=\"stock\">org.votustel.Updater</icon>" in metainfo
     assert "org.votustel.Updater.desktop" in metainfo
 
+    copyright_file = ROOT / "packages/votustel-updater/usr/share/doc/votustel-updater/copyright"
+    copyright_text = copyright_file.read_text(encoding="utf-8")
+    assert copyright_text.startswith("Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/")
+    assert "\nLicense: MIT\n" in copyright_text
+
     control = (ROOT / "packages/votustel-updater/DEBIAN/control").read_text(encoding="utf-8")
     assert "Package: votustel-updater" in control
-    assert "Version: 1.0.0" in control
+    assert "Version: 1.0.1" in control
     assert "Architecture: all" in control
     for dep in ("python3", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1", "pkexec", "apt"):
         assert dep in control
@@ -506,5 +514,5 @@ def test_updater_docs_exist():
     assert "pkexec" in readme
     assert "no background service" in readme.lower()
     assert "https://github.com/DDRX7GR/votustel-linux" in readme
-    assert "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0" in readme
+    assert "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1" in readme
     assert "Vodafone, Optus or Telstra" in readme

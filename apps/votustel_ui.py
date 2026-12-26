@@ -26,6 +26,7 @@ __all__ = [
     "brand_logo_widget",
     "load_css",
     "make_banner",
+    "make_button",
     "make_card",
     "make_header",
     "make_kv_row",

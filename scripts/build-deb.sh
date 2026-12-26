@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the VOTUSTEL preview .deb packages without root:
-#   iso/votustel-desktop_1.0.0_all.deb      apps + CLI + theme + artwork (no /etc changes)
-#   iso/votustel-dev-cyber_1.0.0_all.deb    optional development/cybersecurity metapackage
-#   iso/votustel-updater_1.0.0_all.deb      manual VOTUSTEL update checker app
+#   iso/votustel-desktop_1.0.1_all.deb      apps + CLI + theme + artwork (no /etc changes)
+#   iso/votustel-dev-cyber_1.0.1_all.deb    optional development/cybersecurity metapackage
+#   iso/votustel-updater_1.0.1_all.deb      manual VOTUSTEL update checker app
 #
 # Usage: scripts/build-deb.sh [--no-render] [--updater-only]
 # The packages target Ubuntu 24.04 (noble) and depend on python3-gi,
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.0.0"
+VERSION="1.0.1"
 OUT="$ROOT/iso"
 STAGE="$ROOT/build/pkg/votustel-desktop"
 UP_STAGE="$ROOT/build/pkg/votustel-updater"
@@ -91,6 +91,7 @@ install -m 0644 "$ROOT/packages/votustel-updater/DEBIAN/control" "$UP_STAGE/DEBI
 install -m 0755 "$ROOT/packages/votustel-updater/DEBIAN/postinst" "$UP_STAGE/DEBIAN/postinst"
 install -m 0644 "$ROOT/updater/README.md" "$UP_STAGE/usr/share/doc/votustel-updater/README.md"
 install -m 0644 "$ROOT/LICENSE" "$UP_STAGE/usr/share/doc/votustel-updater/LICENSE"
+install -m 0644 "$ROOT/LICENSE-ARTWORK" "$UP_STAGE/usr/share/doc/votustel-updater/LICENSE-ARTWORK"
 install -m 0644 "$ROOT/packages/votustel-updater/usr/share/doc/votustel-updater/copyright" \
     "$UP_STAGE/usr/share/doc/votustel-updater/copyright"
 installed_kb="$(du -sk --exclude=DEBIAN "$UP_STAGE" | cut -f1)"
@@ -108,10 +109,10 @@ if [[ "$UPDATER_ONLY" == "1" ]]; then
     cat <<'EOF'
 
 Inspect without installing (works on any Debian/Ubuntu host):
-  dpkg-deb -I iso/votustel-updater_1.0.0_all.deb
-  dpkg-deb -c iso/votustel-updater_1.0.0_all.deb | less
+  dpkg-deb -I iso/votustel-updater_1.0.1_all.deb
+  dpkg-deb -c iso/votustel-updater_1.0.1_all.deb | less
 Install on Ubuntu 24.04 / VOTUSTEL Linux:
-  sudo apt-get install -y ./iso/votustel-updater_1.0.0_all.deb
+  sudo apt-get install -y ./iso/votustel-updater_1.0.1_all.deb
 Then open VOTUSTEL Updater from the applications menu.
 EOF
 else
@@ -123,13 +124,13 @@ else
     cat <<'EOF'
 
 Inspect without installing (works on any Debian/Ubuntu host):
-  dpkg-deb -I iso/votustel-desktop_1.0.0_all.deb
-  dpkg-deb -c iso/votustel-desktop_1.0.0_all.deb | less
+  dpkg-deb -I iso/votustel-desktop_1.0.1_all.deb
+  dpkg-deb -c iso/votustel-desktop_1.0.1_all.deb | less
 Install on Ubuntu 24.04 for a preview (does NOT change Ubuntu identity or boot):
-  sudo apt-get install -y ./iso/votustel-desktop_1.0.0_all.deb
+  sudo apt-get install -y ./iso/votustel-desktop_1.0.1_all.deb
 Optional dev/cyber tools metapackage:
-  sudo apt-get install -y ./iso/votustel-dev-cyber_1.0.0_all.deb
+  sudo apt-get install -y ./iso/votustel-dev-cyber_1.0.1_all.deb
 VOTUSTEL Updater companion app:
-  sudo apt-get install -y ./iso/votustel-updater_1.0.0_all.deb
+  sudo apt-get install -y ./iso/votustel-updater_1.0.1_all.deb
 EOF
 fi

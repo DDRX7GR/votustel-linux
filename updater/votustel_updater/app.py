@@ -233,7 +233,7 @@ class UpdaterWindow(Adw.ApplicationWindow):
         card.append(project_row)
 
         release_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        release_caption = _label("v1.0 release", classes=("vt-kv-key",), wrap=False)
+        release_caption = _label("v1.0.1 release", classes=("vt-kv-key",), wrap=False)
         release_caption.set_size_request(120, -1)
         release_row.append(release_caption)
         release_link = Gtk.LinkButton.new_with_label(V1_RELEASE_URL, V1_RELEASE_URL)

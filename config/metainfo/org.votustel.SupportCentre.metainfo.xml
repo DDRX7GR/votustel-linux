@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.votustel.SupportCentre</id>
+  <name>VOTUSTEL Support Centre</name>
+  <summary>Fictional support queues, automated replies and troubleshooting (satire only)</summary>
+  <developer id="org.votustel">
+    <name>VOTUSTEL Linux contributors</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <description>
+    <p>
+      VOTUSTEL Support Centre is a satirical desktop app for VOTUSTEL Linux. It
+      shows fictional support queues, automated replies and troubleshooting
+      steps for entertainment only.
+    </p>
+    <p>
+      It is not a real support service, sends no messages, and works offline.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.votustel.SupportCentre.desktop</launchable>
+  <icon type="stock">org.votustel.SupportCentre</icon>
+  <url type="homepage">https://github.com/DDRX7GR/votustel-linux</url>
+  <provides>
+    <binary>votustel-support-centre</binary>
+  </provides>
+  <releases>
+    <release version="1.0.1" date="2026-12-26"/>
+  </releases>
+</component>

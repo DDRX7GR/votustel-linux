@@ -1,7 +1,7 @@
-PRETTY_NAME="VOTUSTEL Linux 1.0 \"No Signal\""
+PRETTY_NAME="VOTUSTEL Linux 1.0.1 \"kit\""
 NAME="VOTUSTEL Linux"
-VERSION_ID="1.0"
-VERSION="1.0 \"No Signal\""
+VERSION_ID="1.0.1"
+VERSION="1.0.1 \"kit\""
 VERSION_CODENAME=noble
 ID=votustel
 ID_LIKE="ubuntu debian"

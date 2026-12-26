@@ -112,7 +112,15 @@ for icon in "$ROOT"/branding/icons/*.svg; do
     base="$(basename "$icon")"
     [ "$base" = "show-apps-symbolic.svg" ] && continue
     install -m 0644 "$icon" "$DEST/usr/share/icons/Votustel/scalable/apps/"
-    install -m 0644 "$icon" "$DEST/usr/share/icons/hicolor/scalable/apps/"
+    # Ship hicolor fallbacks only for VOTUSTEL's own app icons. Replacing
+    # stock GNOME icon paths in hicolor conflicts with Ubuntu packages (for
+    # example epiphany-browser-data now owns org.gnome.Epiphany.svg); the
+    # Votustel icon theme still overrides those icons for the desktop.
+    case "$base" in
+        org.votustel.*.svg|votustel-logo.svg)
+            install -m 0644 "$icon" "$DEST/usr/share/icons/hicolor/scalable/apps/"
+            ;;
+    esac
 done
 # Ubuntu Dock requests view-app-grid-ubuntu-symbolic in the ubuntu session
 # mode; Yaru points it at the Ubuntu logo. Override it (and the generic name)
@@ -124,11 +132,19 @@ done
 install -m 0644 "$ROOT/branding/icons/show-apps-symbolic.svg" \
     "$DEST/usr/share/icons/Votustel/scalable/places/start-here-symbolic.svg"
 
-# Desktop entries for the three apps. The installer launcher is added in --live.
+# Desktop entries for the four apps. The installer launcher is added in --live.
 install -d "$DEST/usr/share/applications"
 for app in org.votustel.NetworkStatus.desktop org.votustel.SupportCentre.desktop \
-           org.votustel.SpeedTest.desktop; do
+           org.votustel.SpeedTest.desktop org.votustel.QuickFix.desktop; do
     install -m 0644 "$ROOT/config/applications/$app" "$DEST/usr/share/applications/$app"
+done
+
+# AppStream metadata for the four packaged desktop apps. Local app stores use
+# this for the app name, icon, licence and content rating.
+install -d "$DEST/usr/share/metainfo"
+for meta in org.votustel.NetworkStatus.metainfo.xml org.votustel.SupportCentre.metainfo.xml \
+            org.votustel.SpeedTest.metainfo.xml org.votustel.QuickFix.metainfo.xml; do
+    install -m 0644 "$ROOT/config/metainfo/$meta" "$DEST/usr/share/metainfo/$meta"
 done
 
 # Local VOTUSTEL start page (default browser homepage and bookmark target).
@@ -142,6 +158,8 @@ for doc in README.md LICENSE LICENSE-ARTWORK THIRD_PARTY_NOTICES.md docs/BRANDIN
     [[ -f "$ROOT/$doc" ]] || die "missing required project document: $doc"
     install -m 0644 "$ROOT/$doc" "$DEST/usr/share/doc/votustel-desktop/$(basename "$doc")"
 done
+install -m 0644 "$ROOT/packages/votustel-desktop/usr/share/doc/votustel-desktop/copyright" \
+    "$DEST/usr/share/doc/votustel-desktop/copyright"
 
 # ---------------------------------------------------------------------------
 # Live-image and installed-system overlay (skipped for --package).

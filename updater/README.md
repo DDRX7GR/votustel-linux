@@ -6,6 +6,7 @@ package. It has no background service, no automatic checks and no automatic
 installs.
 
 - Project: <https://github.com/DDRX7GR/votustel-linux>
+- v1.0.1 release (kit): <https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1>
 - v1.0 release: <https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0>
 
 ## What it does
@@ -18,7 +19,8 @@ installs.
 - Finds the newest non-draft, non-prerelease release. If that version is
   older than or equal to the installed version, it says **You are up to date**
   and does nothing else, even when that release ships only an ISO and no
-  `.deb` (the real v1.0 release currently ships only the ISO).
+  `.deb` (the original v1.0 release ships only the ISO; v1.0.1 ships both the ISO
+  and `votustel-desktop_1.0.1_all.deb`).
 - For a newer release it needs a VOTUSTEL OS `.deb` asset. A
   `votustel-desktop_<version>_all.deb` asset is preferred and other
   `votustel_*` / `votustel-linux_*` OS packages are accepted. Unrelated `.deb`
@@ -36,7 +38,7 @@ installs.
   `--no-upgrade` stops apt from upgrading already-installed Ubuntu packages.
 - Never runs `dist-upgrade` or `upgrade`, never changes Ubuntu repositories,
   and leaves Ubuntu security updates to the system updater.
-- Shows the project link, the v1.0 release link and this line:
+- Shows the project link, the v1.0.1 release link and this line:
   `SIMULATED telco branding, free non-commercial fan project, not affiliated with Vodafone, Optus or Telstra`.
 
 ## Release notes checksum format
@@ -55,7 +57,8 @@ same line or nearby so the updater can pick the right one.
 
 ```bash
 scripts/build-deb.sh --no-render --updater-only
-sudo apt-get install -y ./iso/votustel-updater_1.0.0_all.deb
+# VOTUSTEL Linux 1.0.1 also installs this package in the live ISO and target system.
+sudo apt-get install -y ./iso/votustel-updater_1.0.1_all.deb
 votustel-updater
 ```
 

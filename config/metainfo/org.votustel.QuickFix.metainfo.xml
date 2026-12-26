@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.votustel.QuickFix</id>
+  <name>VOTUSTEL Quick Fix</name>
+  <summary>Show real network details, refresh them and restart networking</summary>
+  <developer id="org.votustel">
+    <name>VOTUSTEL Linux contributors</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <categories>
+    <category>Network</category>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <description>
+    <p>
+      VOTUSTEL Quick Fix shows the real network details of this computer: IP
+      address, gateway, DNS servers, Wi-Fi name and signal, and whether the
+      internet answers. Use Refresh to read the current details again.
+    </p>
+    <p>
+      Restart network asks for administrator approval and restarts
+      NetworkManager. The app labels what is real and what is display only, and
+      its readings work offline.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.votustel.QuickFix.desktop</launchable>
+  <icon type="stock">org.votustel.QuickFix</icon>
+  <url type="homepage">https://github.com/DDRX7GR/votustel-linux</url>
+  <provides>
+    <binary>votustel-quick-fix</binary>
+  </provides>
+  <releases>
+    <release version="1.0.1" date="2026-12-26"/>
+  </releases>
+</component>

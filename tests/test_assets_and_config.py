@@ -106,6 +106,7 @@ def test_original_svg_sources_exist() -> None:
         "icons/org.votustel.NetworkStatus.svg",
         "icons/org.votustel.SupportCentre.svg",
         "icons/org.votustel.SpeedTest.svg",
+        "icons/org.votustel.QuickFix.svg",
         "icons/org.gnome.Epiphany.svg",
         "icons/org.gnome.Nautilus.svg",
         "icons/org.gnome.Terminal.svg",
@@ -166,6 +167,7 @@ def test_desktop_entries_are_valid_and_point_at_real_commands() -> None:
         "org.votustel.NetworkStatus.desktop": ("/usr/bin/votustel-network-status", "org.votustel.NetworkStatus"),
         "org.votustel.SupportCentre.desktop": ("/usr/bin/votustel-support-centre", "org.votustel.SupportCentre"),
         "org.votustel.SpeedTest.desktop": ("/usr/bin/votustel-speed-test", "org.votustel.SpeedTest"),
+        "org.votustel.QuickFix.desktop": ("/usr/bin/votustel-quick-fix", "org.votustel.QuickFix"),
         "org.votustel.Installer.desktop": ("/usr/libexec/votustel-installer", "org.votustel.Installer"),
     }
     for filename, (exec_fragment, icon) in expected.items():
@@ -223,12 +225,13 @@ def test_icon_theme_index_inherits_yaru_and_hicolor() -> None:
 
 def test_os_identity_files() -> None:
     os_release = (ROOT / "config/overlay/etc/os-release").read_text(encoding="utf-8")
-    assert 'PRETTY_NAME="VOTUSTEL Linux 1.0 \\"No Signal\\""' in os_release
+    assert 'PRETTY_NAME="VOTUSTEL Linux 1.0.1 \\"kit\\""' in os_release
     assert "ID=votustel" in os_release
     assert 'ID_LIKE="ubuntu debian"' in os_release
     assert "UBUNTU_CODENAME=noble" in os_release
     assert "VERSION_CODENAME=noble" in os_release
-    assert 'VERSION="1.0 \\"No Signal\\""' in os_release
+    assert 'VERSION="1.0.1 \\"kit\\""' in os_release
+    assert 'VERSION_ID="1.0.1"' in os_release
     assert "http" not in os_release, "os-release should not advertise non-existent URLs"
     # Ubuntu repositories and unattended security updates use these origins.
     unattended = (ROOT / "config/overlay/etc/apt/apt.conf.d/51unattended-upgrades-votustel").read_text(
@@ -241,8 +244,9 @@ def test_os_identity_files() -> None:
 
     lsb = (ROOT / "config/overlay/etc/lsb-release").read_text(encoding="utf-8")
     assert "DISTRIB_ID=VOTUSTEL" in lsb
-    assert "DISTRIB_RELEASE=1.0" in lsb
-    assert "no-signal" in lsb
+    assert "DISTRIB_RELEASE=1.0.1" in lsb
+    assert "DISTRIB_CODENAME=kit" in lsb
+    assert "1.0.1" in lsb and "kit" in lsb
 
     casper = (ROOT / "config/overlay/etc/casper.conf").read_text(encoding="utf-8")
     for key in ("USERNAME", "USERFULLNAME", "HOST", "BUILD_SYSTEM", "FLAVOUR"):
@@ -252,7 +256,7 @@ def test_os_identity_files() -> None:
     # Ubuntu or Debian; any other value breaks loading the overlay module.
     assert 'export BUILD_SYSTEM="Ubuntu"' in casper
     assert (ROOT / "config/overlay/etc/hostname").read_text(encoding="utf-8").strip() == "votustel"
-    assert (ROOT / "config/overlay/etc/issue").read_text(encoding="utf-8").startswith("VOTUSTEL Linux 1.0")
+    assert (ROOT / "config/overlay/etc/issue").read_text(encoding="utf-8").startswith("VOTUSTEL Linux 1.0.1 \"kit\"")
     assert (ROOT / "config/overlay/etc/votustel/release").is_file()
 
 
@@ -287,6 +291,8 @@ def test_dconf_defaults_reference_installed_theme_and_wallpapers() -> None:
     assert "user-theme@gnome-shell-extensions.gcampax.github.com" in local
     assert "org.votustel.NetworkStatus.desktop" in local
     assert "org.votustel.Installer.desktop" in local
+    assert "org.votustel.Updater.desktop" in local
+    assert "org.votustel.QuickFix.desktop" in local
     assert "homepage-url='file:///usr/share/votustel/start/index.html'" in local
     assert "visible-name='VOTUSTEL'" in local
     assert "background-color='#071426'" in local
@@ -347,7 +353,7 @@ def test_branding_integration_points() -> None:
     assert "Real Ubuntu" not in grub_theme
     assert "base underneath" not in grub_theme
     assert "VOTUSTEL Linux" in grub_theme
-    assert 'text = "VOTUSTEL Linux 1.0 - select an entry or wait 8 seconds."' in grub_theme
+    assert 'text = "VOTUSTEL Linux 1.0.1 - select an entry or wait 8 seconds."' in grub_theme
 
     # chroot-setup installs the Yaru gresources, renames Ubuntu session entries
     # and hides the upstream Calamares launcher.
@@ -430,7 +436,7 @@ def test_calamares_config_is_consistent_with_our_branding() -> None:
         encoding="utf-8"
     )
     assert "componentName: votustel" in branding
-    assert 'versionedName:       VOTUSTEL Linux 1.0 "No Signal"' in branding
+    assert 'versionedName:       VOTUSTEL Linux 1.0.1 "kit"' in branding
     assert "productUrl" not in branding and "supportUrl" not in branding
     # Calamares 3.3 treats a missing slideshow key as a fatal branding error.
     # Use the built-in image slideshow with the generated welcome image.
@@ -468,7 +474,7 @@ def test_iso_grub_config_has_live_entries_and_efi_extras() -> None:
 
     loopback = (ROOT / "config/iso/loopback.cfg").read_text(encoding="utf-8")
     assert "iso-scan/filename=" in loopback
-    assert "VOTUSTEL-Linux-1.0-amd64.iso" in loopback
+    assert "VOTUSTEL-Linux-1.0.1-amd64.iso" in loopback
 
 
 # ---------------------------------------------------------------------------
@@ -554,7 +560,7 @@ def _control_fields(path: Path) -> dict[str, str]:
 def test_package_metadata_is_consistent_with_lists() -> None:
     desktop = _control_fields(ROOT / "packages/votustel-desktop/DEBIAN/control")
     assert desktop["Package"] == "votustel-desktop"
-    assert desktop["Version"] == "1.0.0"
+    assert desktop["Version"] == "1.0.1"
     assert desktop["Architecture"] == "all"
     for dep in ("python3", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1", "network-manager", "libnotify-bin"):
         assert dep in desktop["Depends"], f"votustel-desktop Depends missing {dep}"
@@ -619,26 +625,29 @@ def test_package_overlay_is_safe_and_contains_apps_and_assets(tmp_path: Path) ->
     assert not (dest / "usr/share/applications/org.votustel.Installer.desktop").exists()
     assert not (dest / "usr/libexec/votustel-installer").exists(), "--package must not install installer wrapper"
     for app in ("org.votustel.NetworkStatus.desktop", "org.votustel.SupportCentre.desktop",
-                "org.votustel.SpeedTest.desktop"):
+                "org.votustel.SpeedTest.desktop", "org.votustel.QuickFix.desktop"):
         assert (dest / "usr/share/applications" / app).is_file()
 
     for command in ("votustel", "votustel-status", "votustel-support", "votustel-signal",
                     "votustel-outage", "votustel-speedtest", "votustel-toast", "votustel-about",
-                    "votustel-network-status", "votustel-support-centre", "votustel-speed-test"):
+                    "votustel-network-status", "votustel-support-centre", "votustel-speed-test",
+                    "votustel-quick-fix"):
         link = dest / "usr/bin" / command
         assert link.is_symlink(), f"/usr/bin/{command} should be a symlink"
         assert os.readlink(link) == f"/usr/lib/votustel/bin/{command}"
         target = dest / "usr/lib/votustel/bin" / command
         assert target.exists(), f"symlink target missing for {command}"
 
-    for exe in ("votustel", "votustel-network-status", "votustel-support-centre", "votustel-speed-test"):
+    for exe in ("votustel", "votustel-network-status", "votustel-support-centre", "votustel-speed-test",
+                "votustel-quick-fix"):
         mode = os.stat(dest / "usr/lib/votustel/bin" / exe).st_mode
         assert mode & stat.S_IXUSR, f"{exe} should be executable"
 
     apps_dir = dest / "usr/lib/votustel/apps"
     for rel in ("votustel_core/identity.py", "votustel_core/speedtest.py", "votustel_ui.py",
                 "votustel_apps.css", "votustel_network_status/app.py",
-                "votustel_support_centre/app.py", "votustel_speed_test/app.py"):
+                "votustel_support_centre/app.py", "votustel_speed_test/app.py",
+                "votustel_core/quickfix.py", "votustel_quick_fix/app.py"):
         assert (apps_dir / rel).is_file(), f"missing app file in overlay: {rel}"
     assert not list(apps_dir.rglob("__pycache__")), "overlay must not ship __pycache__"
     assert not list(apps_dir.rglob("*.pyc"))
@@ -649,6 +658,13 @@ def test_package_overlay_is_safe_and_contains_apps_and_assets(tmp_path: Path) ->
         "usr/share/icons/Votustel/index.theme",
         "usr/share/icons/Votustel/scalable/apps/org.votustel.NetworkStatus.svg",
         "usr/share/icons/hicolor/scalable/apps/org.votustel.SpeedTest.svg",
+        "usr/share/icons/hicolor/scalable/apps/org.votustel.QuickFix.svg",
+        "usr/share/applications/org.votustel.QuickFix.desktop",
+        "usr/share/metainfo/org.votustel.NetworkStatus.metainfo.xml",
+        "usr/share/metainfo/org.votustel.SupportCentre.metainfo.xml",
+        "usr/share/metainfo/org.votustel.SpeedTest.metainfo.xml",
+        "usr/share/metainfo/org.votustel.QuickFix.metainfo.xml",
+        "usr/share/doc/votustel-desktop/copyright",
         "usr/share/backgrounds/votustel/votustel-no-signal-night.png",
         "usr/share/backgrounds/votustel/votustel-south-west-dusk.png",
         "usr/share/backgrounds/votustel/votustel-signal-grid.png",
@@ -659,6 +675,13 @@ def test_package_overlay_is_safe_and_contains_apps_and_assets(tmp_path: Path) ->
         "usr/share/doc/votustel-desktop/THIRD_PARTY_NOTICES.md",
     ):
         assert (dest / rel).is_file(), f"missing package overlay file: {rel}"
+
+    # Stock GNOME app icons live only in the Votustel icon theme; shipping
+    # them in hicolor would overwrite files owned by Ubuntu packages such as
+    # epiphany-browser-data.
+    assert (dest / "usr/share/icons/Votustel/scalable/apps/org.gnome.Epiphany.svg").is_file()
+    assert not (dest / "usr/share/icons/hicolor/scalable/apps/org.gnome.Epiphany.svg").exists()
+    assert not (dest / "usr/share/icons/hicolor/scalable/apps/org.gnome.Nautilus.svg").exists()
 
     assert not (dest / "usr/share/plymouth").exists(), "--package does not install Plymouth"
     assert not (dest / "build").exists()
@@ -696,6 +719,11 @@ def test_live_overlay_includes_live_config_theme_and_installer(tmp_path: Path) -
         "etc/calamares/modules/unpackfs.conf",
         "etc/calamares/modules/bootloader.conf",
         "usr/share/applications/org.votustel.Installer.desktop",
+        "usr/share/applications/org.votustel.QuickFix.desktop",
+        "usr/share/metainfo/org.votustel.NetworkStatus.metainfo.xml",
+        "usr/share/metainfo/org.votustel.SupportCentre.metainfo.xml",
+        "usr/share/metainfo/org.votustel.SpeedTest.metainfo.xml",
+        "usr/share/metainfo/org.votustel.QuickFix.metainfo.xml",
         "usr/libexec/votustel-installer",
         "usr/share/plymouth/themes/votustel/votustel.plymouth",
         "usr/share/plymouth/themes/votustel/watermark.png",
@@ -775,4 +803,36 @@ def test_overlay_etc_is_readable_by_system_users() -> None:
     assert "chown root:root /etc\nchmod 0755 /etc" in chroot_setup
     assert "chown root:root /etc/polkit-1\nchmod 0755 /etc/polkit-1" in chroot_setup
     hosts = (ROOT / "config/overlay/etc/hosts").read_text(encoding="utf-8")
-    assert "127.0.1.1" in hosts and "votustel-no-signal" in hosts
+    assert "127.0.1.1" in hosts and "votustel-kit" in hosts
+
+
+def test_build_iso_bundles_updater_and_quickfix_and_uses_1_0_1_names() -> None:
+    build = (ROOT / "scripts/build-iso.sh").read_text(encoding="utf-8")
+    assert 'VERSION="1.0.1"' in build
+    assert 'ISO_NAME="VOTUSTEL-Linux-1.0.1-amd64.iso"' in build
+    assert 'ISO_LABEL="VOTUSTEL 1.0.1 amd64"' in build
+    assert 'scripts/build-deb.sh" --no-render' in build
+    assert "votustel-desktop_1.0.1_all.deb" in build
+    assert "votustel-updater_1.0.1_all.deb" in build
+    assert "apt-get install -y --no-install-recommends" in build
+    assert "org.votustel.QuickFix.desktop" in build
+    assert "org.votustel.Updater.desktop" in build
+    assert "usr/bin/votustel-quick-fix usr/bin/votustel-updater" in build
+    assert "VOTUSTEL-Linux-1.0.1-amd64.manifest" in build
+    assert 'VOTUSTEL Linux 1.0.1 "kit"' in build
+
+    updater = _control_fields(ROOT / "packages/votustel-updater/DEBIAN/control")
+    assert updater["Version"] == "1.0.1"
+    assert "Vodafone, Optus or Telstra" in updater["Description"]
+    dev = _control_fields(ROOT / "packages/votustel-dev-cyber/DEBIAN/control")
+    assert dev["Version"] == "1.0.1"
+
+    identity = (ROOT / "apps/votustel_core/identity.py").read_text(encoding="utf-8")
+    assert 'VERSION = "1.0.1"' in identity
+    assert 'CODENAME = "kit"' in identity
+    assert 'DISPLAY_VERSION = "1.0.1"' in identity
+
+    release = (ROOT / "config/overlay/etc/votustel/release").read_text(encoding="utf-8")
+    assert 'VERSION="1.0.1"' in release and 'CODENAME="kit"' in release
+    casper = (ROOT / "config/overlay/etc/casper.conf").read_text(encoding="utf-8")
+    assert 'export HOST="votustel-kit"' in casper

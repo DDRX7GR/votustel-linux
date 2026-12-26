@@ -238,6 +238,17 @@ def make_icons() -> None:
 </svg>""",
     )
     save(
+        "icons/org.votustel.QuickFix.svg",
+        _icon_open()
+        + f"""
+  <path d="M 24 63 A 47 47 0 0 1 88 29" fill="none" stroke="#2b4d6d" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 37 76 A 31 31 0 0 1 79 47" fill="none" stroke="{TEAL}" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="53" cy="90" r="7" fill="{WHITE}"/>
+  <path d="M 56 94 L 88 65" fill="none" stroke="{AMBER}" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 94 38 A 18 18 0 1 1 110 63" fill="none" stroke="{AMBER}" stroke-width="10" stroke-linecap="round"/>
+</svg>""",
+    )
+    save(
         "icons/org.votustel.Installer.svg",
         _icon_open()
         + f"""
@@ -825,7 +836,7 @@ def make_templates() -> None:
         "grub/theme.txt",
         """
 # VOTUSTEL Linux GRUB theme (GRUB 2.12 / Ubuntu 24.04)
-title-text: "VOTUSTEL Linux 1.0 - No Signal"
+title-text: "VOTUSTEL Linux 1.0.1 - kit"
 title-color: "#f4f8fc"
 desktop-image: "background.png"
 desktop-color: "#071426"
@@ -850,7 +861,7 @@ desktop-color: "#071426"
     width = 76%
     align = "left"
     color = "#7f9fbe"
-    text = "VOTUSTEL Linux 1.0 - select an entry or wait 8 seconds."
+    text = "VOTUSTEL Linux 1.0.1 - select an entry or wait 8 seconds."
 }
 """,
     )
@@ -858,7 +869,7 @@ desktop-color: "#071426"
         "plymouth/votustel.plymouth",
         """
 [Plymouth Theme]
-Name=VOTUSTEL No Signal
+Name=VOTUSTEL kit
 Description=Dark navy VOTUSTEL boot splash with an orbiting signal packet.
 ModuleName=two-step
 

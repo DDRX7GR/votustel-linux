@@ -42,6 +42,11 @@
   border: 1px solid #1f5b63;
 }
 
+.vt-card-display {
+  background-color: #101d30;
+  border: 1px solid #3a5675;
+}
+
 .vt-card-title {
   font-size: 17px;
   font-weight: 800;
@@ -112,6 +117,12 @@
   color: #fecaca;
 }
 
+.vt-banner-display {
+  background-color: #14263c;
+  border-color: #3a5c7c;
+  color: #d6e5f4;
+}
+
 .vt-banner-label {
   font-size: 13px;
   font-weight: 600;
@@ -143,6 +154,12 @@
   background-color: #0d3438;
   border-color: #1f7a7d;
   color: #8ff0e2;
+}
+
+.vt-pill-display {
+  background-color: #162b45;
+  border-color: #3b5f83;
+  color: #c6dcf3;
 }
 
 .vt-pill-ok {

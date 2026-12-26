@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.votustel.SpeedTest</id>
+  <name>VOTUSTEL Speed Test</name>
+  <summary>Real download, upload, latency, jitter and probe-loss measurements</summary>
+  <developer id="org.votustel">
+    <name>VOTUSTEL Linux contributors</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <categories>
+    <category>Network</category>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <description>
+    <p>
+      VOTUSTEL Speed Test measures real download speed, upload speed, latency,
+      jitter and probe loss when you start a test. It labels real measurements
+      and simulated VOTUSTEL display elements separately.
+    </p>
+    <p>
+      The app is small and stays useful offline; a speed test needs an internet
+      connection to reach the measurement server.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.votustel.SpeedTest.desktop</launchable>
+  <icon type="stock">org.votustel.SpeedTest</icon>
+  <url type="homepage">https://github.com/DDRX7GR/votustel-linux</url>
+  <provides>
+    <binary>votustel-speed-test</binary>
+  </provides>
+  <releases>
+    <release version="1.0.1" date="2026-12-26"/>
+  </releases>
+</component>

@@ -5,10 +5,10 @@ windowExpanding: fullscreen
 strings:
     productName:         VOTUSTEL Linux
     shortProductName:    VOTUSTEL
-    version:             1.0 "No Signal"
-    shortVersion:        "1.0"
-    versionedName:       VOTUSTEL Linux 1.0 "No Signal"
-    shortVersionedName:  VOTUSTEL 1.0
+    version:             1.0.1 "kit"
+    shortVersion:        "1.0.1"
+    versionedName:       VOTUSTEL Linux 1.0.1 "kit"
+    shortVersionedName:  VOTUSTEL 1.0.1
     bootloaderEntryName: VOTUSTEL Linux
 images:
     productLogo:         "logo.png"

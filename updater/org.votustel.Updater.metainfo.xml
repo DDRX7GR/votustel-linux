@@ -3,8 +3,15 @@
   <id>org.votustel.Updater</id>
   <name>VOTUSTEL Updater</name>
   <summary>Manual update checker for VOTUSTEL Linux</summary>
+  <developer id="org.votustel">
+    <name>VOTUSTEL Linux contributors</name>
+  </developer>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
   <description>
     <p>
       VOTUSTEL Updater shows the installed VOTUSTEL version and checks GitHub
@@ -26,6 +33,6 @@
     <binary>votustel-updater</binary>
   </provides>
   <releases>
-    <release version="1.0.0" date="2026-12-26"/>
+    <release version="1.0.1" date="2026-12-26"/>
   </releases>
 </component>

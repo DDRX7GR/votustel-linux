@@ -57,14 +57,14 @@ sudo scripts/install-dev-cyber.sh
 
 The script shows the permission notice, asks for confirmation (or pass `--yes`),
 runs `apt-get update`, installs the packages from the list, builds and installs
-`votustel-dev-cyber_1.0.0_all.deb` so the set is recorded as a metapackage in
+`votustel-dev-cyber_1.0.1_all.deb` so the set is recorded as a metapackage in
 dpkg, then prints usage notes. It does **not** enable Docker automatically.
 
 ### 3. Install just the metapackage from the built `.deb`
 
 ```bash
 scripts/build-deb.sh
-sudo apt-get install -y ./iso/votustel-dev-cyber_1.0.0_all.deb
+sudo apt-get install -y ./iso/votustel-dev-cyber_1.0.1_all.deb
 ```
 
 The metapackage's `Depends` matches the 25-package list exactly (a test checks

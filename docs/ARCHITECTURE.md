@@ -1,6 +1,6 @@
 # Architecture
 
-VOTUSTEL Linux 1.0 "No Signal" is an Ubuntu 24.04 LTS (noble) amd64 live and
+VOTUSTEL Linux 1.0.1 "kit" is an Ubuntu 24.04 LTS (noble) amd64 live and
 installer image with GNOME 46, assembled by an explicit script pipeline. This
 document explains how the pieces fit together and where the line between real
 system behaviour and fictional parody sits.
@@ -14,13 +14,14 @@ apps/, bin/, config/, branding/ ──(assemble-overlay.sh)──► build/overl
 debootstrap noble minbase ──► build/chroot/                   │
         │                                                     │
         ├─ apt-get install lists (base, desktop, hardware, live, [dev-cyber])
+        ├─ build-deb.sh ► votustel-desktop/votustel-updater 1.0.1; install in chroot
         ├─ cp -a build/overlay/. build/chroot/
         ├─ chroot: chroot-setup.sh (locale, dconf, Plymouth, El Torito, initramfs)
         ├─ collect vmlinuz/initrd, manifest, GRUB modules, signed EFI files
         ├─ umount binds, clean tmp
         ├─ mksquashfs build/chroot ► build/iso-root/casper/filesystem.squashfs
         ├─ ESP FAT image: shim + mmx64 + grubx64 (gcdx64.efi.signed)
-        └─ xorriso -as mkisofs ► iso/VOTUSTEL-Linux-1.0-amd64.iso
+        └─ xorriso -as mkisofs ► iso/VOTUSTEL-Linux-1.0.1-amd64.iso
 ```
 
 Reasons for each major choice:
@@ -33,7 +34,7 @@ Reasons for each major choice:
   See [BUILDING.md](../BUILDING.md#5-why-not-live-build).
 - **`casper` for the live session.** Ubuntu's own casper hook reads
   `/etc/casper.conf`, creates the live user (`votustel`) at boot, sets the
-  hostname (`votustel-no-signal`), and triggers GDM autologin. No live user is
+  hostname (`votustel-kit`), and triggers GDM autologin. No live user is
   baked into `/etc/passwd` or `/etc/shadow`.
 - **Calamares for installation.** The live image carries Calamares with
   distro configs under `/etc/calamares/`. It unpacks the live squashfs to the
@@ -46,7 +47,7 @@ Reasons for each major choice:
 
 ```
 /                       ISO9660 + Joliet + Rock Ridge (xorriso -J -joliet-long -l -r)
-├── .disk/info          "VOTUSTEL Linux 1.0 "No Signal" - Release amd64 (...)"
+├── .disk/info          "VOTUSTEL Linux 1.0.1 "kit" - Release amd64 (...)"
 ├── .disk/base_installable
 ├── README
 ├── casper/
@@ -137,7 +138,7 @@ filesystem with `iso-scan/filename=...`.
 The overlay builder has two modes:
 
 - **`--package`** (safe preview): apps, CLI, branding, wallpapers, themes,
-  icons, three app desktop entries and docs. It never writes `/etc`, Plymouth,
+  icons, four app desktop entries and docs. It never writes `/etc`, Plymouth,
   GRUB or installer files, so it is safe to install as a `.deb` on a normal
   Ubuntu 24.04 machine.
 - **`--live`**: everything in `--package`, plus the live overlay
@@ -148,14 +149,14 @@ Overlay mapping (live):
 
 | Installed path | Source / notes |
 | --- | --- |
-| `/usr/lib/votustel/apps/` | `apps/` (core, shared UI, CSS, three GTK apps), `__pycache__` stripped. |
+| `/usr/lib/votustel/apps/` | `apps/` (core, shared UI, CSS, four GTK apps), `__pycache__` stripped. |
 | `/usr/lib/votustel/bin/` | `bin/` launchers and symlinks, executable. |
-| `/usr/bin/<tool>` | Symlinks to `/usr/lib/votustel/bin/<tool>` for all 11 names. |
+| `/usr/bin/<tool>` | Symlinks to `/usr/lib/votustel/bin/<tool>` for all 12 names. `/usr/bin/votustel-updater` is installed separately by the updater `.deb`. |
 | `/usr/share/votustel/branding/` | `branding/{logo,wallpapers,icons,generated}`. |
 | `/usr/share/backgrounds/votustel/` | Generated wallpapers. |
 | `/usr/share/themes/Votustel-Dark/` | Derived GNOME Shell + GTK 3/GTK 4 theme, notices. `chroot-setup.sh` copies Yaru-dark's `gtk.gresource` beside the CSS. |
-| `/usr/share/icons/Votustel/` | `index.theme` + `scalable/apps/*.svg` (apps, dock, home/trash and folder icons); icons also in `hicolor/scalable/apps` for fallback. |
-| `/usr/share/applications/` | Three app entries (+ installer entry in live mode). The live overlay also replaces `gnome-ubuntu-panel.desktop` (renamed VOTUSTEL Desktop) and `org.gnome.Epiphany.desktop` (opens the start page). |
+| `/usr/share/icons/Votustel/` | `index.theme` + `scalable/apps/*.svg` (apps, dock, home/trash and folder icons). VOTUSTEL app icons also go in `hicolor/scalable/apps` as fallback; stock GNOME app overrides stay only in the Votustel theme so they do not conflict with Ubuntu package files. |
+| `/usr/share/applications/` | Four app entries (+ installer entry in live mode); the updater `.deb` adds `org.votustel.Updater.desktop`. The live overlay also replaces `gnome-ubuntu-panel.desktop` (renamed VOTUSTEL Desktop) and `org.gnome.Epiphany.desktop` (opens the start page). |
 | `/usr/libexec/votustel-installer` | Live installer wrapper (live only). The installer desktop entry runs it through `/usr/bin/pkexec` with no `$VAR` expansion. It derives the calling user's `DISPLAY` and `XAUTHORITY` from that user's session (with GDM `/run/user/<uid>/gdm/Xauthority` and `.mutter-Xwaylandauth.*` fallbacks), sets `QT_QPA_PLATFORM=xcb` and `exec`s `calamares`. |
 | `/usr/share/pixmaps/` | VOTUSTEL lockups replacing `ubuntu-logo-text.png`, `ubuntu-logo-text-dark.png` and `ubuntu-logo.svg` (live only). |
 | `/usr/share/votustel/start/` | Local offline VOTUSTEL start page: 5 HTML pages + `style.css`. |
@@ -174,17 +175,17 @@ which is why they live in `/usr/lib/votustel/bin` with `/usr/bin` symlinks.
 
 ### OS identity (`/etc`)
 
-- `/etc/os-release`: `PRETTY_NAME="VOTUSTEL Linux 1.0 \"No Signal\""`,
-  `ID=votustel`, `ID_LIKE="ubuntu debian"`, `VERSION_ID="1.0"`,
-  `VERSION="1.0 \"No Signal\""`, `VERSION_CODENAME=noble`,
+- `/etc/os-release`: `PRETTY_NAME="VOTUSTEL Linux 1.0.1 \"kit\""`,
+  `ID=votustel`, `ID_LIKE="ubuntu debian"`, `VERSION_ID="1.0.1"`,
+  `VERSION="1.0.1 \"kit\""`, `VERSION_CODENAME=noble`,
   `UBUNTU_CODENAME=noble`. The same file is staged at `/usr/lib/os-release`
   (Ubuntu's `/etc/os-release` is a symlink to it). `ID_LIKE` and the codenames
   keep Ubuntu repositories and derivative tooling working; explicit Ubuntu
   archive origins for `unattended-upgrades` are set in
   `/etc/apt/apt.conf.d/51unattended-upgrades-votustel` because the distro ID
   is no longer `ubuntu`. No fake URLs are advertised.
-- `/etc/lsb-release`: `DISTRIB_ID=VOTUSTEL`, `DISTRIB_RELEASE=1.0`,
-  `DISTRIB_CODENAME=no-signal`, `DISTRIB_DESCRIPTION="VOTUSTEL Linux 1.0 \"No Signal\""`.
+- `/etc/lsb-release`: `DISTRIB_ID=VOTUSTEL`, `DISTRIB_RELEASE=1.0.1`,
+  `DISTRIB_CODENAME=kit`, `DISTRIB_DESCRIPTION="VOTUSTEL Linux 1.0.1 \"kit\""`.
   Ubuntu 24.04's `lsb_release` reads `os-release` instead and prints
   `Codename: noble`.
 - `/etc/votustel/release`: plain key/value identity record.
@@ -192,7 +193,7 @@ which is why they live in `/usr/lib/votustel/bin` with `/usr/bin` symlinks.
   note.
 - `/etc/hostname`: `votustel`; `/etc/hosts` has the matching `127.0.1.1` line.
 - `/etc/casper.conf`: live user `votustel`, full name `VOTUSTEL Live User`,
-  host `votustel-no-signal`, build system `VOTUSTEL Linux`, flavour `VOTUSTEL`.
+  host `votustel-kit`, build system `VOTUSTEL Linux`, flavour `VOTUSTEL`.
 
 ### dconf and GDM
 
@@ -202,7 +203,7 @@ which is why they live in `/usr/lib/votustel/bin` with `/usr/bin` symlinks.
   dark preference, navy VOTUSTEL wallpaper (`picture-uri` and
   `picture-uri-dark`), enabled GNOME Shell extensions (user-theme, Ubuntu dock,
   desktop icons-ng, appindicator), user-theme `Votustel-Dark`, dock favourites
-  including the three VOTUSTEL apps and the installer, the Epiphany
+  including the four VOTUSTEL apps, the updater and the installer, the Epiphany
   `homepage-url` pointing at the local start page, and the default `VOTUSTEL`
   GNOME Terminal profile.
 - `/etc/dconf/profile/gdm` → `user-db:user`, `system-db:gdm`, plus GDM
@@ -258,8 +259,10 @@ origins) and sets `Unattended-Upgrade::DevRelease "false"`. Ubuntu APT sources
 are untouched. GNOME Software, Update Manager, Synaptic and `apt` are all
 present; no snap store is required by the image.
 
-The optional `votustel-updater` companion app is separate from Ubuntu update
-management. It runs only when opened, checks GitHub releases only on the
+The bundled `votustel-updater` app is separate from Ubuntu update management
+(installed as its own package, `votustel-updater 1.0.1`, inside the ISO and
+target, and also published as a standalone `.deb`). It runs only when opened,
+checks GitHub releases only on the
 **Check for updates** button, and installs only a verified local VOTUSTEL
 `.deb` through `pkexec apt-get`. It does not replace or change
 `unattended-upgrades` or Ubuntu security updates.
@@ -343,6 +346,7 @@ on machines without PyGObject.
 | `netstate.py` | Real network probe: `ip -j addr`, `ip -j route show default`, `nmcli`, `iw`, `/proc/net/wireless`; parses interface state, addresses, default gateway, Wi-Fi SSID/signal and NetworkManager connectivity. Missing tools produce notes and `unknown`/`route-only`, never fabricated data. |
 | `signal.py` | Real signal readings only: Wi-Fi quality/dBm, Ethernet link speed/duplex, ModemManager (`mmcli`) signal/operator when available. |
 | `speedtest.py` | Real HTTPS measurements: N-byte GET download, N-byte POST upload, repeated small GET latency probes (one unmeasured warm-up), latency mean, jitter (mean absolute difference between consecutive samples) and loss (failed probes / total probes). Pluggable transport for tests; default uses Cloudflare public endpoints. Results carry a real-measurement notice and a separate, clearly satirical comment string. |
+| `quickfix.py` | Real network details for Quick Fix: reuses `netstate.collect_real_state()` for active IP, gateway and Wi-Fi, reads DNS from `resolvectl`, `nmcli` or `/etc/resolv.conf`, and runs a direct TCP probe to check whether the internet answers. `restart_network_command()` returns `/usr/bin/pkexec /usr/bin/systemctl restart NetworkManager`. Missing data is shown as unavailable/No, never simulated. |
 | `support.py` | Fictional queues (`residential`, `mobile`, `outages`, `billing`, `retention`), seeded wait times, queue tickets, keyword-based automated replies with the fixed footer `[Fictional automated reply. No real support agent or AI saw this message.]`, and troubleshooting plans (including honest advice such as contacting a real provider or emergency services for life-threatening issues). |
 | `outage.py` | Deterministic fictional incident board (`SIM-INC-*`), and local Markdown report writer. The report is headed as simulated and appends a clearly separated real-connection section. |
 | `toast.py` | Daily rotating satirical notification plan, dedupe marker, `notify-send` invocation. |
@@ -365,18 +369,29 @@ on machines without PyGObject.
   `SpeedTester` on a worker thread, shows download/upload/latency/jitter/loss
   as real measurements, and displays satirical commentary in a separately
   labelled area.
+- `apps/votustel_quick_fix/app.py` (`org.votustel.QuickFix`): a small GTK 4 /
+  libadwaita window with a **REAL** card (connection, IP address, gateway, DNS
+  servers, Wi-Fi name, Wi-Fi signal, internet answers), a **DISPLAY ONLY** card
+  explaining that these readings are read-only, a **Refresh** button and a
+  **Restart network** button that runs the pkexec command above on a worker
+  thread. Offline probes report No/unavailable; no simulated data is shown.
 
 The GTK apps are compiled with `compileall` and covered indirectly by the core
 tests, but were **not launched** in the cloud environment (no PyGObject/GTK 4
 or display server). See [TESTING.md](TESTING.md).
 
-### VOTUSTEL Updater (separate companion package)
+### VOTUSTEL Updater (bundled companion app and separate package)
 
-`votustel-updater` is a separate companion app for VOTUSTEL Linux 1.0. It is
-not part of the ISO overlay or the `votustel-desktop` preview package. Its
-source, icon, launcher, desktop entry, AppStream metadata and documentation
-live in `updater/`; its Debian metadata is in `packages/votustel-updater/` and
-`scripts/build-deb.sh --updater-only` builds `iso/votustel-updater_1.0.0_all.deb`.
+`votustel-updater` is a companion app for VOTUSTEL Linux 1.0.1. It is not part
+of the `votustel-desktop` package, but `scripts/build-iso.sh` builds and
+installs `votustel-updater_1.0.1_all.deb` into the chroot so it is present in
+the live session and in every Calamares-installed system; its desktop entry,
+icon and `/usr/bin/votustel-updater` launcher are available in the menu for
+every user, and it is in the dock favourites. It has no background service.
+Its source, icon, launcher, desktop entry, AppStream metadata and
+documentation live in `updater/`; its Debian metadata is in
+`packages/votustel-updater/` and `scripts/build-deb.sh --updater-only` builds
+`iso/votustel-updater_1.0.1_all.deb`.
 
 - `updater/votustel_updater/core.py` is stdlib-only. It reads the installed
   VOTUSTEL version from the `votustel-desktop` dpkg package when present, or
@@ -386,8 +401,8 @@ live in `updater/`; its Debian metadata is in `packages/votustel-updater/` and
   `https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30`.
   It skips drafts and prereleases. If the newest stable release version is
   older than or equal to the installed version, the result is `You are up to
-  date` even when that release has no `.deb` asset (the real v1.0 release
-  currently ships only the ISO). For a newer update it accepts only VOTUSTEL
+  date` even when that release has no `.deb` asset (the original v1.0 release
+  ships only the ISO). For a newer update it accepts only VOTUSTEL
   OS `.deb` assets: `votustel-desktop_<version>_all.deb` is preferred and
   `votustel_*` / `votustel-linux_*` packages are accepted; unrelated `.deb`
   files, the updater-only `votustel-updater` package and `votustel-dev-cyber`
@@ -418,8 +433,8 @@ live in `updater/`; its Debian metadata is in `packages/votustel-updater/` and
   `org.votustel.Updater.desktop`, AppStream metainfo and the attached icon
   (`updater/votustel-updater.svg` and `.png`) in hicolor and pixmaps under
   both `org.votustel.Updater` and `votustel-updater` names. The package is
-  architecture `all`, version `1.0.0`, and appears in the applications menu
-  for every user.
+  architecture `all`, version `1.0.1`, and appears in the applications menu
+  for every user in the live and installed systems.
 
 ### Deliberate non-features
 
