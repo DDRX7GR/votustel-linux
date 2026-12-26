@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # Build the VOTUSTEL preview .deb packages without root:
-#   iso/votustel-desktop_1.0.1_all.deb      apps + CLI + theme + artwork (no /etc changes)
-#   iso/votustel-dev-cyber_1.0.1_all.deb    optional development/cybersecurity metapackage
-#   iso/votustel-updater_1.0.2_all.deb      manual VOTUSTEL update checker app
+#   iso/votustel-desktop_1.0.2_all.deb      apps + CLI + theme + artwork + Updater 1.0.2
+#   iso/votustel-dev-cyber_1.0.2_all.deb    optional development/cybersecurity metapackage
+#   iso/votustel-updater_1.0.2_all.deb      standalone Updater package (legacy/updater release)
+#
+# From VOTUSTEL Linux 1.0.2 the Updater is shipped inside votustel-desktop.
+# That package Breaks/Replaces votustel-updater (<= 1.0.2), so a 1.0.1 system
+# that installs the desktop update gets Updater 1.0.2 and no stale separate
+# updater package. The standalone package remains for older systems and the
+# updater-v1.0.2 release.
 #
 # Usage: scripts/build-deb.sh [--no-render] [--updater-only]
 # The packages target Ubuntu 24.04 (noble) and depend on python3-gi,
@@ -10,7 +16,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.0.1"
+VERSION="1.0.2"
 UPDATER_VERSION="1.0.2"
 OUT="$ROOT/iso"
 STAGE="$ROOT/build/pkg/votustel-desktop"
@@ -22,7 +28,7 @@ for arg in "$@"; do
     case "$arg" in
         --no-render) DO_RENDER=0 ;;
         --updater-only) UPDATER_ONLY=1 ;;
-        -h|--help) sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "build-deb: unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -32,13 +38,55 @@ die() { echo "build-deb: ERROR: $*" >&2; exit 1; }
 command -v dpkg-deb >/dev/null 2>&1 || die "dpkg-deb is required (install dpkg-dev or dpkg)"
 mkdir -p "$OUT" "$ROOT/build/pkg"
 
+install_updater_tree() {
+    local dest="$1"
+    install -d "$dest/usr/bin" \
+               "$dest/usr/lib/votustel-updater/votustel_updater" \
+               "$dest/usr/share/applications" \
+               "$dest/usr/share/metainfo" \
+               "$dest/usr/share/icons/hicolor/scalable/apps" \
+               "$dest/usr/share/icons/hicolor/512x512/apps" \
+               "$dest/usr/share/pixmaps" \
+               "$dest/usr/share/doc/votustel-updater"
+    install -m 0755 "$ROOT/updater/votustel-updater" "$dest/usr/bin/votustel-updater"
+    for module in __init__.py core.py app.py __main__.py; do
+        install -m 0644 "$ROOT/updater/votustel_updater/$module" \
+            "$dest/usr/lib/votustel-updater/votustel_updater/$module"
+    done
+    install -m 0644 "$ROOT/updater/votustel_updater/app.css" \
+        "$dest/usr/lib/votustel-updater/votustel_updater/app.css"
+    install -m 0644 "$ROOT/updater/org.votustel.Updater.desktop" \
+        "$dest/usr/share/applications/org.votustel.Updater.desktop"
+    install -m 0644 "$ROOT/updater/org.votustel.Updater.metainfo.xml" \
+        "$dest/usr/share/metainfo/org.votustel.Updater.metainfo.xml"
+    install -m 0644 "$ROOT/updater/votustel-updater.svg" \
+        "$dest/usr/share/icons/hicolor/scalable/apps/org.votustel.Updater.svg"
+    install -m 0644 "$ROOT/updater/votustel-updater.svg" \
+        "$dest/usr/share/icons/hicolor/scalable/apps/votustel-updater.svg"
+    install -m 0644 "$ROOT/updater/votustel-updater.png" \
+        "$dest/usr/share/icons/hicolor/512x512/apps/org.votustel.Updater.png"
+    install -m 0644 "$ROOT/updater/votustel-updater.png" \
+        "$dest/usr/share/icons/hicolor/512x512/apps/votustel-updater.png"
+    install -m 0644 "$ROOT/updater/votustel-updater.png" \
+        "$dest/usr/share/pixmaps/votustel-updater.png"
+    install -m 0644 "$ROOT/updater/README.md" \
+        "$dest/usr/share/doc/votustel-updater/README.md"
+    install -m 0644 "$ROOT/LICENSE" \
+        "$dest/usr/share/doc/votustel-updater/LICENSE"
+    install -m 0644 "$ROOT/LICENSE-ARTWORK" \
+        "$dest/usr/share/doc/votustel-updater/LICENSE-ARTWORK"
+    install -m 0644 "$ROOT/packages/votustel-updater/usr/share/doc/votustel-updater/copyright" \
+        "$dest/usr/share/doc/votustel-updater/copyright"
+}
+
 if [[ "$UPDATER_ONLY" == "0" ]]; then
     if [[ "$DO_RENDER" == "1" ]]; then
         bash "$ROOT/scripts/render-assets.sh"
     fi
 
-    # --- votustel-desktop ---------------------------------------------------
+    # --- votustel-desktop (includes the VOTUSTEL Updater) -------------------
     bash "$ROOT/scripts/assemble-overlay.sh" "$STAGE" --package
+    install_updater_tree "$STAGE"
     install -d "$STAGE/DEBIAN"
     install -m 0644 "$ROOT/packages/votustel-desktop/DEBIAN/control" "$STAGE/DEBIAN/control"
     install -m 0755 "$ROOT/packages/votustel-desktop/DEBIAN/postinst" "$STAGE/DEBIAN/postinst"
@@ -56,45 +104,12 @@ if [[ "$UPDATER_ONLY" == "0" ]]; then
     dpkg-deb --root-owner-group --build "$dev_src" "$dev_deb" >/dev/null
 fi
 
-# --- votustel-updater -------------------------------------------------------
+# --- votustel-updater (standalone package; legacy and updater release) ------
 rm -rf "$UP_STAGE"
-install -d "$UP_STAGE/DEBIAN" \
-           "$UP_STAGE/usr/bin" \
-           "$UP_STAGE/usr/lib/votustel-updater/votustel_updater" \
-           "$UP_STAGE/usr/share/applications" \
-           "$UP_STAGE/usr/share/metainfo" \
-           "$UP_STAGE/usr/share/icons/hicolor/scalable/apps" \
-           "$UP_STAGE/usr/share/icons/hicolor/512x512/apps" \
-           "$UP_STAGE/usr/share/pixmaps" \
-           "$UP_STAGE/usr/share/doc/votustel-updater"
-install -m 0755 "$ROOT/updater/votustel-updater" "$UP_STAGE/usr/bin/votustel-updater"
-for module in __init__.py core.py app.py __main__.py; do
-    install -m 0644 "$ROOT/updater/votustel_updater/$module" \
-        "$UP_STAGE/usr/lib/votustel-updater/votustel_updater/$module"
-done
-install -m 0644 "$ROOT/updater/votustel_updater/app.css" \
-    "$UP_STAGE/usr/lib/votustel-updater/votustel_updater/app.css"
-install -m 0644 "$ROOT/updater/org.votustel.Updater.desktop" \
-    "$UP_STAGE/usr/share/applications/org.votustel.Updater.desktop"
-install -m 0644 "$ROOT/updater/org.votustel.Updater.metainfo.xml" \
-    "$UP_STAGE/usr/share/metainfo/org.votustel.Updater.metainfo.xml"
-install -m 0644 "$ROOT/updater/votustel-updater.svg" \
-    "$UP_STAGE/usr/share/icons/hicolor/scalable/apps/org.votustel.Updater.svg"
-install -m 0644 "$ROOT/updater/votustel-updater.svg" \
-    "$UP_STAGE/usr/share/icons/hicolor/scalable/apps/votustel-updater.svg"
-install -m 0644 "$ROOT/updater/votustel-updater.png" \
-    "$UP_STAGE/usr/share/icons/hicolor/512x512/apps/org.votustel.Updater.png"
-install -m 0644 "$ROOT/updater/votustel-updater.png" \
-    "$UP_STAGE/usr/share/icons/hicolor/512x512/apps/votustel-updater.png"
-install -m 0644 "$ROOT/updater/votustel-updater.png" \
-    "$UP_STAGE/usr/share/pixmaps/votustel-updater.png"
+install_updater_tree "$UP_STAGE"
+install -d "$UP_STAGE/DEBIAN"
 install -m 0644 "$ROOT/packages/votustel-updater/DEBIAN/control" "$UP_STAGE/DEBIAN/control"
 install -m 0755 "$ROOT/packages/votustel-updater/DEBIAN/postinst" "$UP_STAGE/DEBIAN/postinst"
-install -m 0644 "$ROOT/updater/README.md" "$UP_STAGE/usr/share/doc/votustel-updater/README.md"
-install -m 0644 "$ROOT/LICENSE" "$UP_STAGE/usr/share/doc/votustel-updater/LICENSE"
-install -m 0644 "$ROOT/LICENSE-ARTWORK" "$UP_STAGE/usr/share/doc/votustel-updater/LICENSE-ARTWORK"
-install -m 0644 "$ROOT/packages/votustel-updater/usr/share/doc/votustel-updater/copyright" \
-    "$UP_STAGE/usr/share/doc/votustel-updater/copyright"
 installed_kb="$(du -sk --exclude=DEBIAN "$UP_STAGE" | cut -f1)"
 sed -i "s/^Installed-Size: .*/Installed-Size: $installed_kb/" "$UP_STAGE/DEBIAN/control"
 
@@ -112,9 +127,9 @@ if [[ "$UPDATER_ONLY" == "1" ]]; then
 Inspect without installing (works on any Debian/Ubuntu host):
   dpkg-deb -I iso/votustel-updater_1.0.2_all.deb
   dpkg-deb -c iso/votustel-updater_1.0.2_all.deb | less
-Install on Ubuntu 24.04 / VOTUSTEL Linux:
+Install on VOTUSTEL Linux 1.0.1 / Ubuntu 24.04:
   sudo apt-get install -y ./iso/votustel-updater_1.0.2_all.deb
-Then open VOTUSTEL Updater from the applications menu.
+On VOTUSTEL Linux 1.0.2 the Updater is already inside votustel-desktop.
 EOF
 else
     ( cd "$OUT" && sha256sum "$(basename "$desktop_deb")" "$(basename "$dev_deb")" \
@@ -125,13 +140,15 @@ else
     cat <<'EOF'
 
 Inspect without installing (works on any Debian/Ubuntu host):
-  dpkg-deb -I iso/votustel-desktop_1.0.1_all.deb
-  dpkg-deb -c iso/votustel-desktop_1.0.1_all.deb | less
+  dpkg-deb -I iso/votustel-desktop_1.0.2_all.deb
+  dpkg-deb -c iso/votustel-desktop_1.0.2_all.deb | less
 Install on Ubuntu 24.04 for a preview (does NOT change Ubuntu identity or boot):
-  sudo apt-get install -y ./iso/votustel-desktop_1.0.1_all.deb
+  sudo apt-get install -y ./iso/votustel-desktop_1.0.2_all.deb
+  votustel-desktop 1.0.2 includes the VOTUSTEL Updater and replaces the
+  separate votustel-updater package (<= 1.0.2) automatically.
 Optional dev/cyber tools metapackage:
-  sudo apt-get install -y ./iso/votustel-dev-cyber_1.0.1_all.deb
-VOTUSTEL Updater companion app:
+  sudo apt-get install -y ./iso/votustel-dev-cyber_1.0.2_all.deb
+Standalone Updater package (for VOTUSTEL Linux 1.0.1 systems):
   sudo apt-get install -y ./iso/votustel-updater_1.0.2_all.deb
 EOF
 fi

@@ -6,6 +6,7 @@ package. It has no background service, no automatic checks and no automatic
 installs.
 
 - Project: <https://github.com/DDRX7GR/votustel-linux>
+- v1.0.2 release (kit): <https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.2>
 - v1.0.1 release (kit): <https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1>
 - Updater 1.0.2 release: <https://github.com/DDRX7GR/votustel-linux/releases/tag/updater-v1.0.2>
 - v1.0 release: <https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0>
@@ -30,7 +31,7 @@ installs.
 
      The manifest has the version, release notes, asset URL and SHA-256 for
      `votustel-desktop`. The preview site also mirrors
-     `votustel-desktop_1.0.1_all.deb` so the fallback does not need GitHub for
+     `votustel-desktop_1.0.2_all.deb` so the fallback does not need GitHub for
      the download.
 - The window shows which source answered, for example `Answer from GitHub
   releases API.` or `Answer from VOTUSTEL update manifest.`
@@ -41,7 +42,7 @@ installs.
   than or equal to the installed version, it says **You are up to date** and
   does nothing else, even when that release ships only an ISO and no `.deb`
   (the original v1.0 release ships only the ISO; v1.0.1 ships both the ISO and
-  `votustel-desktop_1.0.1_all.deb`).
+  `votustel-desktop_1.0.2_all.deb`).
 - For a newer release it needs a VOTUSTEL OS `.deb` asset. A
   `votustel-desktop_<version>_all.deb` asset is preferred and other
   `votustel_*` / `votustel-linux_*` OS packages are accepted from the GitHub
@@ -60,7 +61,8 @@ installs.
   `--no-upgrade` stops apt from upgrading already-installed Ubuntu packages.
 - Never runs `dist-upgrade` or `upgrade`, never changes Ubuntu repositories,
   and leaves Ubuntu security updates to the system updater.
-- Shows the project link, the v1.0.1 release link and this line:
+- Shows the project link, the v1.0.1 release link (the link in the published
+  standalone 1.0.2 package) and this line:
   `SIMULATED telco branding, free non-commercial fan project, not affiliated with Vodafone, Optus or Telstra`.
 
 ## Where each checksum comes from
@@ -87,13 +89,13 @@ must be a `votustel-desktop` `.deb`.
 ```json
 {
   "schema": 1,
-  "version": "1.0.1",
-  "tag_name": "v1.0.1",
-  "name": "VOTUSTEL Linux 1.0.1 (kit)",
-  "asset_name": "votustel-desktop_1.0.1_all.deb",
-  "asset_url": "https://votustel-updater-manifest-syg93f-preview.freebuff.site/votustel-desktop_1.0.1_all.deb",
-  "size": 2331392,
-  "sha256": "2a0a1a93b2eac6035548f56dfe5b9d96b2772054a2d79cfeac17ec057026d9f3",
+  "version": "1.0.2",
+  "tag_name": "v1.0.2",
+  "name": "VOTUSTEL Linux 1.0.2 (kit)",
+  "asset_name": "votustel-desktop_1.0.2_all.deb",
+  "asset_url": "https://votustel-updater-manifest-syg93f-preview.freebuff.site/votustel-desktop_1.0.2_all.deb",
+  "size": 0,
+  "sha256": "<SHA-256 of votustel-desktop_1.0.2_all.deb>",
   "release_notes": "Release notes shown in the updater."
 }
 ```
@@ -117,13 +119,26 @@ same line or nearby so the updater can pick the right one.
 
 ## Build and run
 
+From VOTUSTEL Linux 1.0.2 the Updater is included in `votustel-desktop`.
+That package has `Breaks: votustel-updater (<= 1.0.2)`,
+`Replaces: votustel-updater (<= 1.0.2)` and `Provides: votustel-updater (= 1.0.2)`.
+When Updater 1.0.1 on a 1.0.1 system installs the `v1.0.2` `votustel-desktop`
+`.deb`, apt removes the old separate `votustel-updater` package and the new
+Updater files are installed in the same step. Open the Updater again to use
+version 1.0.2.
+
 ```bash
+# Default build: builds desktop 1.0.2 (with the Updater), dev-cyber 1.0.2 and
+# the standalone Updater package for older systems.
+scripts/build-deb.sh --no-render
+# Standalone Updater package only (for VOTUSTEL Linux 1.0.1):
 scripts/build-deb.sh --no-render --updater-only
-# Builds iso/votustel-updater_1.0.2_all.deb.
-# VOTUSTEL Linux 1.0.1 ISO ships updater 1.0.1 and is unchanged; install 1.0.2 by hand.
-sudo apt-get install -y ./iso/votustel-updater_1.0.2_all.deb
-votustel-updater
 ```
+
+The 1.0.1 ISO and its updater package are unchanged. On a 1.0.1 system, use
+**Check for updates** in Updater 1.0.1 to get VOTUSTEL Linux 1.0.2 and the
+new Updater together. You can also install the released `.deb` by hand:
+`sudo apt-get install -y ./votustel-desktop_1.0.2_all.deb`.
 
 The source tree can also be run directly:
 

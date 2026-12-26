@@ -5,10 +5,10 @@ windowExpanding: fullscreen
 strings:
     productName:         VOTUSTEL Linux
     shortProductName:    VOTUSTEL
-    version:             1.0.1 "kit"
-    shortVersion:        "1.0.1"
-    versionedName:       VOTUSTEL Linux 1.0.1 "kit"
-    shortVersionedName:  VOTUSTEL 1.0.1
+    version:             1.0.2 "kit"
+    shortVersion:        "1.0.2"
+    versionedName:       VOTUSTEL Linux 1.0.2 "kit"
+    shortVersionedName:  VOTUSTEL 1.0.2
     bootloaderEntryName: VOTUSTEL Linux
 images:
     productLogo:         "logo.png"

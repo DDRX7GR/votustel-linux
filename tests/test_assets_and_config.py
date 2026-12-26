@@ -225,13 +225,13 @@ def test_icon_theme_index_inherits_yaru_and_hicolor() -> None:
 
 def test_os_identity_files() -> None:
     os_release = (ROOT / "config/overlay/etc/os-release").read_text(encoding="utf-8")
-    assert 'PRETTY_NAME="VOTUSTEL Linux 1.0.1 \\"kit\\""' in os_release
+    assert 'PRETTY_NAME="VOTUSTEL Linux 1.0.2 \\"kit\\""' in os_release
     assert "ID=votustel" in os_release
     assert 'ID_LIKE="ubuntu debian"' in os_release
     assert "UBUNTU_CODENAME=noble" in os_release
     assert "VERSION_CODENAME=noble" in os_release
-    assert 'VERSION="1.0.1 \\"kit\\""' in os_release
-    assert 'VERSION_ID="1.0.1"' in os_release
+    assert 'VERSION="1.0.2 \\"kit\\""' in os_release
+    assert 'VERSION_ID="1.0.2"' in os_release
     assert "http" not in os_release, "os-release should not advertise non-existent URLs"
     # Ubuntu repositories and unattended security updates use these origins.
     unattended = (ROOT / "config/overlay/etc/apt/apt.conf.d/51unattended-upgrades-votustel").read_text(
@@ -244,9 +244,9 @@ def test_os_identity_files() -> None:
 
     lsb = (ROOT / "config/overlay/etc/lsb-release").read_text(encoding="utf-8")
     assert "DISTRIB_ID=VOTUSTEL" in lsb
-    assert "DISTRIB_RELEASE=1.0.1" in lsb
+    assert "DISTRIB_RELEASE=1.0.2" in lsb
     assert "DISTRIB_CODENAME=kit" in lsb
-    assert "1.0.1" in lsb and "kit" in lsb
+    assert "1.0.2" in lsb and "kit" in lsb
 
     casper = (ROOT / "config/overlay/etc/casper.conf").read_text(encoding="utf-8")
     for key in ("USERNAME", "USERFULLNAME", "HOST", "BUILD_SYSTEM", "FLAVOUR"):
@@ -256,7 +256,7 @@ def test_os_identity_files() -> None:
     # Ubuntu or Debian; any other value breaks loading the overlay module.
     assert 'export BUILD_SYSTEM="Ubuntu"' in casper
     assert (ROOT / "config/overlay/etc/hostname").read_text(encoding="utf-8").strip() == "votustel"
-    assert (ROOT / "config/overlay/etc/issue").read_text(encoding="utf-8").startswith("VOTUSTEL Linux 1.0.1 \"kit\"")
+    assert (ROOT / "config/overlay/etc/issue").read_text(encoding="utf-8").startswith("VOTUSTEL Linux 1.0.2 \"kit\"")
     assert (ROOT / "config/overlay/etc/votustel/release").is_file()
 
 
@@ -353,7 +353,7 @@ def test_branding_integration_points() -> None:
     assert "Real Ubuntu" not in grub_theme
     assert "base underneath" not in grub_theme
     assert "VOTUSTEL Linux" in grub_theme
-    assert 'text = "VOTUSTEL Linux 1.0.1 - select an entry or wait 8 seconds."' in grub_theme
+    assert 'text = "VOTUSTEL Linux 1.0.2 - select an entry or wait 8 seconds."' in grub_theme
 
     # chroot-setup installs the Yaru gresources, renames Ubuntu session entries
     # and hides the upstream Calamares launcher.
@@ -436,7 +436,7 @@ def test_calamares_config_is_consistent_with_our_branding() -> None:
         encoding="utf-8"
     )
     assert "componentName: votustel" in branding
-    assert 'versionedName:       VOTUSTEL Linux 1.0.1 "kit"' in branding
+    assert 'versionedName:       VOTUSTEL Linux 1.0.2 "kit"' in branding
     assert "productUrl" not in branding and "supportUrl" not in branding
     # Calamares 3.3 treats a missing slideshow key as a fatal branding error.
     # Use the built-in image slideshow with the generated welcome image.
@@ -474,7 +474,7 @@ def test_iso_grub_config_has_live_entries_and_efi_extras() -> None:
 
     loopback = (ROOT / "config/iso/loopback.cfg").read_text(encoding="utf-8")
     assert "iso-scan/filename=" in loopback
-    assert "VOTUSTEL-Linux-1.0.1-amd64.iso" in loopback
+    assert "VOTUSTEL-Linux-1.0.2-amd64.iso" in loopback
 
 
 # ---------------------------------------------------------------------------
@@ -560,11 +560,20 @@ def _control_fields(path: Path) -> dict[str, str]:
 def test_package_metadata_is_consistent_with_lists() -> None:
     desktop = _control_fields(ROOT / "packages/votustel-desktop/DEBIAN/control")
     assert desktop["Package"] == "votustel-desktop"
-    assert desktop["Version"] == "1.0.1"
+    assert desktop["Version"] == "1.0.2"
     assert desktop["Architecture"] == "all"
-    for dep in ("python3", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1", "network-manager", "libnotify-bin"):
+    for dep in (
+        "python3", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1",
+        "network-manager", "libnotify-bin", "pkexec", "apt",
+    ):
         assert dep in desktop["Depends"], f"votustel-desktop Depends missing {dep}"
     assert "preview" in desktop["Description"].lower()
+    # Desktop 1.0.2 carries the Updater and cleanly replaces the older
+    # separate updater package when a 1.0.1 system updates.
+    assert desktop["Breaks"] == "votustel-updater (<= 1.0.2)"
+    assert desktop["Replaces"] == "votustel-updater (<= 1.0.2)"
+    assert desktop["Provides"] == "votustel-updater (= 1.0.2)"
+    assert "Updater" in desktop["Description"]
 
     postinst = ROOT / "packages/votustel-desktop/DEBIAN/postinst"
     assert postinst.is_file()
@@ -806,33 +815,58 @@ def test_overlay_etc_is_readable_by_system_users() -> None:
     assert "127.0.1.1" in hosts and "votustel-kit" in hosts
 
 
-def test_build_iso_bundles_updater_and_quickfix_and_uses_1_0_1_names() -> None:
+def test_build_deb_bundles_updater_into_desktop_and_keeps_standalone_build() -> None:
+    build = (ROOT / "scripts/build-deb.sh").read_text(encoding="utf-8")
+    assert 'VERSION="1.0.2"' in build
+    assert 'UPDATER_VERSION="1.0.2"' in build
+    assert "install_updater_tree()" in build
+    assert 'bash "$ROOT/scripts/assemble-overlay.sh" "$STAGE" --package' in build
+    assert 'install_updater_tree "$STAGE"' in build
+    assert 'install_updater_tree "$UP_STAGE"' in build
+    assert 'votustel-desktop_${VERSION}_all.deb' in build
+    assert 'votustel-dev-cyber_${VERSION}_all.deb' in build
+    assert 'votustel-updater_${UPDATER_VERSION}_all.deb' in build
+    assert "--updater-only" in build
+    for needle in (
+        "$ROOT/updater/votustel-updater",
+        "$ROOT/updater/votustel_updater/$module",
+        "$ROOT/updater/org.votustel.Updater.metainfo.xml",
+        "$ROOT/updater/org.votustel.Updater.desktop",
+        "$ROOT/updater/README.md",
+        "$ROOT/packages/votustel-updater/usr/share/doc/votustel-updater/copyright",
+    ):
+        assert needle in build, f"build-deb must install updater file: {needle}"
+
+
+def test_build_iso_bundles_updater_and_quickfix_and_uses_1_0_2_names() -> None:
     build = (ROOT / "scripts/build-iso.sh").read_text(encoding="utf-8")
-    assert 'VERSION="1.0.1"' in build
-    assert 'ISO_NAME="VOTUSTEL-Linux-1.0.1-amd64.iso"' in build
-    assert 'ISO_LABEL="VOTUSTEL 1.0.1 amd64"' in build
+    assert 'VERSION="1.0.2"' in build
+    assert 'ISO_NAME="VOTUSTEL-Linux-1.0.2-amd64.iso"' in build
+    assert 'ISO_LABEL="VOTUSTEL 1.0.2 amd64"' in build
     assert 'scripts/build-deb.sh" --no-render' in build
-    assert "votustel-desktop_1.0.1_all.deb" in build
-    assert "votustel-updater_1.0.2_all.deb" in build
+    assert "votustel-desktop_1.0.2_all.deb" in build
+    # The 1.0.2 desktop package contains the Updater, so the ISO build must
+    # not install the standalone updater package beside it.
+    assert "votustel-updater_1.0.2_all.deb" not in build
     assert "apt-get install -y --no-install-recommends" in build
     assert "org.votustel.QuickFix.desktop" in build
     assert "org.votustel.Updater.desktop" in build
     assert "usr/bin/votustel-quick-fix usr/bin/votustel-updater" in build
-    assert "VOTUSTEL-Linux-1.0.1-amd64.manifest" in build
-    assert 'VOTUSTEL Linux 1.0.1 "kit"' in build
+    assert "VOTUSTEL-Linux-1.0.2-amd64.manifest" in build
+    assert 'VOTUSTEL Linux 1.0.2 "kit"' in build
 
     updater = _control_fields(ROOT / "packages/votustel-updater/DEBIAN/control")
     assert updater["Version"] == "1.0.2"
     assert "Vodafone, Optus or Telstra" in updater["Description"]
     dev = _control_fields(ROOT / "packages/votustel-dev-cyber/DEBIAN/control")
-    assert dev["Version"] == "1.0.1"
+    assert dev["Version"] == "1.0.2"
 
     identity = (ROOT / "apps/votustel_core/identity.py").read_text(encoding="utf-8")
-    assert 'VERSION = "1.0.1"' in identity
+    assert 'VERSION = "1.0.2"' in identity
     assert 'CODENAME = "kit"' in identity
-    assert 'DISPLAY_VERSION = "1.0.1"' in identity
+    assert 'DISPLAY_VERSION = "1.0.2"' in identity
 
     release = (ROOT / "config/overlay/etc/votustel/release").read_text(encoding="utf-8")
-    assert 'VERSION="1.0.1"' in release and 'CODENAME="kit"' in release
+    assert 'VERSION="1.0.2"' in release and 'CODENAME="kit"' in release
     casper = (ROOT / "config/overlay/etc/casper.conf").read_text(encoding="utf-8")
     assert 'export HOST="votustel-kit"' in casper

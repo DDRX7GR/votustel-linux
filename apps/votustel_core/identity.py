@@ -7,8 +7,8 @@ distribution. It is not connected with any real telecommunications company.
 NAME = "VOTUSTEL Linux"
 SHORT_NAME = "VOTUSTEL"
 CODENAME = "kit"
-VERSION = "1.0.1"
-DISPLAY_VERSION = "1.0.1"
+VERSION = "1.0.2"
+DISPLAY_VERSION = "1.0.2"
 BASE = "Ubuntu 24.04 LTS (noble), x86_64"
 UPSTREAM = "Ubuntu 24.04 LTS and GNOME 46"
 

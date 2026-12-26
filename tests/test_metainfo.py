@@ -90,6 +90,7 @@ def test_metainfo_is_installed_in_its_package() -> None:
     assert "updater/org.votustel.Updater.metainfo.xml" in build_deb
     assert "usr/share/metainfo" in build_deb
     assert "packages/votustel-updater/usr/share/doc/votustel-updater/copyright" in build_deb
+    assert "install_updater_tree \"$STAGE\"" in build_deb
     assert "LICENSE-ARTWORK" in build_deb
 
 

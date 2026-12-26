@@ -2,7 +2,7 @@
 Type=Application
 Name=Install VOTUSTEL Linux
 GenericName=Installer
-Comment=Install VOTUSTEL Linux 1.0.1 "kit" to disk with Calamares
+Comment=Install VOTUSTEL Linux 1.0.2 "kit" to disk with Calamares
 Exec=/usr/bin/pkexec /usr/libexec/votustel-installer
 TryExec=calamares
 Icon=org.votustel.Installer

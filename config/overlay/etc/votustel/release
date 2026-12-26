@@ -1,5 +1,5 @@
 NAME="VOTUSTEL Linux"
-VERSION="1.0.1"
+VERSION="1.0.2"
 CODENAME="kit"
 BASE="Ubuntu 24.04 LTS (noble)"
 ARCH="amd64"

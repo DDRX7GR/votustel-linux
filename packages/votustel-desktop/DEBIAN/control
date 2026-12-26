@@ -1,17 +1,25 @@
 Package: votustel-desktop
-Version: 1.0.1
+Version: 1.0.2
 Section: utils
 Priority: optional
 Architecture: all
 Maintainer: VOTUSTEL Linux contributors <noreply@votustel.invalid>
-Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, iproute2, dconf-cli, network-manager, libnotify-bin
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, iproute2, dconf-cli, network-manager, libnotify-bin, pkexec, apt
 Recommends: gnome-shell, yaru-theme-gnome-shell, yaru-theme-icon, fonts-ubuntu, plymouth
+Breaks: votustel-updater (<= 1.0.2)
+Replaces: votustel-updater (<= 1.0.2)
+Provides: votustel-updater (= 1.0.2)
 Installed-Size: 4200
 Description: VOTUSTEL apps, command-line tools, and original artwork for Ubuntu 24.04
  Preview package for the VOTUSTEL Linux parody project. It installs the
- Network Status, Support Centre, Speed Test and Quick Fix GTK 4 apps, the
- votustel-* command-line utilities, original VOTUSTEL logos and wallpapers, a
- Yaru-derived GNOME Shell theme, and icon assets.
+ Network Status, Support Centre, Speed Test, Quick Fix and Updater GTK 4 apps,
+ the votustel-* command-line utilities, original VOTUSTEL logos and wallpapers,
+ a Yaru-derived GNOME Shell theme, and icon assets.
+ .
+ From version 1.0.2 the VOTUSTEL Updater is included in this package. It
+ replaces the older separate votustel-updater package (<= 1.0.2) with its
+ Breaks/Replaces fields, so a VOTUSTEL Linux 1.0.1 system gets the new Updater
+ with backup update sources in one update.
  .
  It does not replace Ubuntu identity files, the display manager, or boot
  configuration. Install it on an Ubuntu 24.04 system only to preview the apps
