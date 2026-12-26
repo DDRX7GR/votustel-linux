@@ -431,9 +431,10 @@ documentation live in `updater/`; its Debian metadata is in
   checks its SHA-256 with `hmac.compare_digest`. A mismatch deletes the file,
   reports the mismatch and stops; the installer is never called.
 - A verified `.deb` is installed with only
-  `pkexec apt-get install -y --no-install-recommends --no-upgrade <path-to-.deb>`.
-  PolicyKit asks for the admin password only at that point. `--no-upgrade`
-  stops apt from upgrading already-installed Ubuntu packages. The app never
+  `pkexec apt-get install -y --no-install-recommends --no-remove <path-to-.deb>`.
+  PolicyKit asks for the admin password only at that point. `--no-remove`
+  stops apt from removing installed packages, and only the local VOTUSTEL
+  `.deb` is passed so Ubuntu packages are left alone. The app never
   runs `dist-upgrade` or `upgrade`, never changes APT sources or Ubuntu
   repositories, never runs an Ubuntu package upgrade, and leaves Ubuntu
   security updates to `unattended-upgrades` and the system updater.

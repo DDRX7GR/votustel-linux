@@ -24,6 +24,7 @@ APP_METAINFO = {
 
 COPYRIGHT_FILES = {
     "votustel-desktop": ROOT / "packages/votustel-desktop/usr/share/doc/votustel-desktop/copyright",
+    "votustel-desktop-kit": ROOT / "packages/votustel-desktop-kit/usr/share/doc/votustel-desktop-kit/copyright",
     "votustel-updater": ROOT / "packages/votustel-updater/usr/share/doc/votustel-updater/copyright",
     "votustel-dev-cyber": ROOT / "packages/votustel-dev-cyber/usr/share/doc/votustel-dev-cyber/copyright",
 }

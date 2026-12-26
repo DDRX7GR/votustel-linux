@@ -4,11 +4,13 @@
 #   iso/votustel-dev-cyber_1.0.2_all.deb    optional development/cybersecurity metapackage
 #   iso/votustel-updater_1.0.2_all.deb      standalone Updater package (legacy/updater release)
 #
-# From VOTUSTEL Linux 1.0.2 the Updater is shipped inside votustel-desktop.
-# That package Breaks/Replaces votustel-updater (<= 1.0.2), so a 1.0.1 system
-# that installs the desktop update gets Updater 1.0.2 and no stale separate
-# updater package. The standalone package remains for older systems and the
-# updater-v1.0.2 release.
+# The desktop asset file is named votustel-desktop_1.0.2_all.deb, but its
+# dpkg package name is votustel-desktop-kit. Updater 1.0.1 runs apt-get with
+# --no-upgrade, which skips a package with the same name as an installed one.
+# The new name lets apt install the update in one step: it Breaks/Replaces the
+# old votustel-desktop (<= 1.0.1) and votustel-updater (<= 1.0.2) packages and
+# provides both names at 1.0.2. The standalone package remains for older
+# systems and the updater-v1.0.2 release.
 #
 # Usage: scripts/build-deb.sh [--no-render] [--updater-only]
 # The packages target Ubuntu 24.04 (noble) and depend on python3-gi,
@@ -87,6 +89,10 @@ if [[ "$UPDATER_ONLY" == "0" ]]; then
     # --- votustel-desktop (includes the VOTUSTEL Updater) -------------------
     bash "$ROOT/scripts/assemble-overlay.sh" "$STAGE" --package
     install_updater_tree "$STAGE"
+    install -d "$STAGE/usr/share/doc/votustel-desktop-kit"
+    install -m 0644 "$ROOT/README.md" "$STAGE/usr/share/doc/votustel-desktop-kit/README.md"
+    install -m 0644 "$ROOT/packages/votustel-desktop-kit/usr/share/doc/votustel-desktop-kit/copyright" \
+        "$STAGE/usr/share/doc/votustel-desktop-kit/copyright"
     install -d "$STAGE/DEBIAN"
     install -m 0644 "$ROOT/packages/votustel-desktop/DEBIAN/control" "$STAGE/DEBIAN/control"
     install -m 0755 "$ROOT/packages/votustel-desktop/DEBIAN/postinst" "$STAGE/DEBIAN/postinst"
@@ -144,8 +150,10 @@ Inspect without installing (works on any Debian/Ubuntu host):
   dpkg-deb -c iso/votustel-desktop_1.0.2_all.deb | less
 Install on Ubuntu 24.04 for a preview (does NOT change Ubuntu identity or boot):
   sudo apt-get install -y ./iso/votustel-desktop_1.0.2_all.deb
-  votustel-desktop 1.0.2 includes the VOTUSTEL Updater and replaces the
-  separate votustel-updater package (<= 1.0.2) automatically.
+  The file votustel-desktop_1.0.2_all.deb contains package
+  votustel-desktop-kit (with the VOTUSTEL Updater). It replaces the old
+  votustel-desktop (<= 1.0.1) and votustel-updater (<= 1.0.2) packages
+  automatically, including from Updater 1.0.1 on VOTUSTEL Linux 1.0.1.
 Optional dev/cyber tools metapackage:
   sudo apt-get install -y ./iso/votustel-dev-cyber_1.0.2_all.deb
 Standalone Updater package (for VOTUSTEL Linux 1.0.1 systems):

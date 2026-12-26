@@ -182,7 +182,7 @@ class UpdaterWindow(Adw.ApplicationWindow):
 
         card.append(
             _label(
-                "The version comes from the installed votustel-desktop package or the VOTUSTEL identity module.",
+                "The version comes from the installed VOTUSTEL package or the VOTUSTEL identity module.",
                 classes=("vt-footer",),
             )
         )
@@ -238,7 +238,7 @@ class UpdaterWindow(Adw.ApplicationWindow):
         card.append(project_row)
 
         release_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        release_caption = _label("v1.0.1 release", classes=("vt-kv-key",), wrap=False)
+        release_caption = _label("v1.0.2 release", classes=("vt-kv-key",), wrap=False)
         release_caption.set_size_request(120, -1)
         release_row.append(release_caption)
         release_link = Gtk.LinkButton.new_with_label(V1_RELEASE_URL, V1_RELEASE_URL)
@@ -286,7 +286,7 @@ class UpdaterWindow(Adw.ApplicationWindow):
         self._installed = installed
         self._installed_label.set_label(installed.raw)
         if installed.source == "dpkg":
-            source_text = "Read from the installed votustel-desktop package."
+            source_text = "Read from the installed VOTUSTEL package."
         else:
             source_text = "Read from the VOTUSTEL identity module."
         self._source_label.set_label(source_text)

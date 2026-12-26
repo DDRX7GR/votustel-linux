@@ -1,4 +1,4 @@
-Package: votustel-desktop
+Package: votustel-desktop-kit
 Version: 1.0.2
 Section: utils
 Priority: optional
@@ -6,20 +6,22 @@ Architecture: all
 Maintainer: VOTUSTEL Linux contributors <noreply@votustel.invalid>
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, iproute2, dconf-cli, network-manager, libnotify-bin, pkexec, apt
 Recommends: gnome-shell, yaru-theme-gnome-shell, yaru-theme-icon, fonts-ubuntu, plymouth
-Breaks: votustel-updater (<= 1.0.2)
-Replaces: votustel-updater (<= 1.0.2)
-Provides: votustel-updater (= 1.0.2)
+Breaks: votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)
+Replaces: votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)
+Provides: votustel-desktop (= 1.0.2), votustel-updater (= 1.0.2)
 Installed-Size: 4200
-Description: VOTUSTEL apps, command-line tools, and original artwork for Ubuntu 24.04
+Description: VOTUSTEL apps, Updater, command-line tools, and artwork for Ubuntu 24.04
  Preview package for the VOTUSTEL Linux parody project. It installs the
  Network Status, Support Centre, Speed Test, Quick Fix and Updater GTK 4 apps,
  the votustel-* command-line utilities, original VOTUSTEL logos and wallpapers,
  a Yaru-derived GNOME Shell theme, and icon assets.
  .
- From version 1.0.2 the VOTUSTEL Updater is included in this package. It
- replaces the older separate votustel-updater package (<= 1.0.2) with its
- Breaks/Replaces fields, so a VOTUSTEL Linux 1.0.1 system gets the new Updater
- with backup update sources in one update.
+ From version 1.0.2 the VOTUSTEL Updater is included in this package. The
+ package is named votustel-desktop-kit because Updater 1.0.1 installs updates
+ with apt-get --no-upgrade, which skips a package that is already installed
+ under the same name. This package Breaks/Replaces the older votustel-desktop
+ (<= 1.0.1) and votustel-updater (<= 1.0.2) packages, so apt installs it in one
+ step, removes the old packages and leaves the new Updater in place.
  .
  It does not replace Ubuntu identity files, the display manager, or boot
  configuration. Install it on an Ubuntu 24.04 system only to preview the apps

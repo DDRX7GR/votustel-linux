@@ -56,13 +56,17 @@ installs.
   that source, and installs only that `.deb`. On a checksum mismatch it stops,
   deletes the download and does not install.
 - Installs with the normal desktop PolicyKit helper:
-  `pkexec apt-get install -y --no-install-recommends --no-upgrade /path/to/update.deb`.
+  `pkexec apt-get install -y --no-install-recommends --no-remove /path/to/update.deb`.
   The admin password is requested by `pkexec` only at install time.
-  `--no-upgrade` stops apt from upgrading already-installed Ubuntu packages.
+  `--no-remove` stops apt if it would remove any installed package. The
+  command does not use `--no-upgrade`, because apt-get skips the VOTUSTEL
+  package itself with that flag. Only the local VOTUSTEL `.deb` is passed;
+  Ubuntu packages are left alone and no system upgrade or repository refresh
+  is run. The installed version comes from `votustel-desktop-kit`, the older
+  `votustel-desktop` package, or the identity module.
 - Never runs `dist-upgrade` or `upgrade`, never changes Ubuntu repositories,
   and leaves Ubuntu security updates to the system updater.
-- Shows the project link, the v1.0.1 release link (the link in the published
-  standalone 1.0.2 package) and this line:
+- Shows the project link, the v1.0.2 release link and this line:
   `SIMULATED telco branding, free non-commercial fan project, not affiliated with Vodafone, Optus or Telstra`.
 
 ## Where each checksum comes from
@@ -119,13 +123,22 @@ same line or nearby so the updater can pick the right one.
 
 ## Build and run
 
-From VOTUSTEL Linux 1.0.2 the Updater is included in `votustel-desktop`.
-That package has `Breaks: votustel-updater (<= 1.0.2)`,
-`Replaces: votustel-updater (<= 1.0.2)` and `Provides: votustel-updater (= 1.0.2)`.
-When Updater 1.0.1 on a 1.0.1 system installs the `v1.0.2` `votustel-desktop`
-`.deb`, apt removes the old separate `votustel-updater` package and the new
-Updater files are installed in the same step. Open the Updater again to use
-version 1.0.2.
+From VOTUSTEL Linux 1.0.2 the Updater is included in the desktop package.
+The asset file is named `votustel-desktop_1.0.2_all.deb`, but its dpkg package
+name is `votustel-desktop-kit`. Updater 1.0.1 runs apt-get with
+`--no-upgrade`, which silently skips a package with the same name as an
+installed package. The new package name lets apt install the update in one
+step. The package has:
+
+- `Breaks: votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)`
+- `Replaces: votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)`
+- `Provides: votustel-desktop (= 1.0.2), votustel-updater (= 1.0.2)`
+
+When Updater 1.0.1 on a 1.0.1 system installs the v1.0.2 asset, apt removes
+the old `votustel-desktop` and `votustel-updater` packages and installs
+`votustel-desktop-kit` with the new Updater files in one transaction. Open
+the Updater again: it reports version 1.0.2 from the installed
+`votustel-desktop-kit` package and has the fallback update sources.
 
 ```bash
 # Default build: builds desktop 1.0.2 (with the Updater), dev-cyber 1.0.2 and

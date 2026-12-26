@@ -5,8 +5,9 @@ or a display server. The GTK window in :mod:`votustel_updater.app` is a thin
 layer over these functions.
 
 The updater checks update sources only when the user asks it to. It reads the
-installed VOTUSTEL version from the installed ``votustel-desktop`` package (or
-the VOTUSTEL identity module when the package database entry is absent), finds
+installed VOTUSTEL version from the installed ``votustel-desktop-kit`` package
+(or the older ``votustel-desktop`` package, or the VOTUSTEL identity module when
+the package database entry is absent), finds
 the latest release with a VOTUSTEL ``.deb`` asset, checks the asset's SHA-256
 against the expected checksum from that source, and installs only that local
 ``.deb`` through ``pkexec`` and ``apt-get``. It never runs a system upgrade or
@@ -38,7 +39,7 @@ from typing import Any, Callable, Mapping, Sequence
 from urllib.parse import quote, unquote, urlparse
 
 PROJECT_URL = "https://github.com/DDRX7GR/votustel-linux"
-V1_RELEASE_URL = "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1"
+V1_RELEASE_URL = "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.2"
 RELEASES_API_URL = (
     "https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30"
 )
@@ -62,6 +63,11 @@ ALL_SOURCES_FAILED_MESSAGE = (
 )
 
 INSTALLED_PACKAGE = "votustel-desktop"
+# 1.0.2 ships as votustel-desktop-kit so Updater 1.0.1, which runs apt-get with
+# --no-upgrade, does not skip the new package as "already installed". The
+# older package name is still checked for systems with Updater 1.0.2 installed
+# before the transition.
+INSTALLED_PACKAGE_NAMES = ("votustel-desktop-kit", "votustel-desktop")
 DISCLAIMER_LINE = (
     "SIMULATED telco branding, free non-commercial fan project, not affiliated "
     "with Vodafone, Optus or Telstra"
@@ -264,35 +270,37 @@ def _identity_candidates(identity_path: str | Path | None = None) -> list[Path]:
 
 def _read_dpkg_version(runner: RunnerFn | None = None) -> tuple[Version, str] | None:
     runner = runner or subprocess.run
-    try:
-        proc = runner(
-            [
-                "dpkg-query",
-                "-W",
-                "-f=${Status}\t${Version}",
-                INSTALLED_PACKAGE,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if getattr(proc, "returncode", 1) != 0:
-        return None
-    output = (getattr(proc, "stdout", "") or "").strip()
-    if "\t" not in output:
-        return None
-    status, raw_version = output.split("\t", 1)
-    if "install ok installed" not in status:
-        return None
-    raw_version = raw_version.strip()
-    if not raw_version:
-        return None
-    try:
-        return Version.parse(raw_version), raw_version
-    except ValueError:
-        return None
+    for package_name in INSTALLED_PACKAGE_NAMES:
+        try:
+            proc = runner(
+                [
+                    "dpkg-query",
+                    "-W",
+                    "-f=${Status}\t${Version}",
+                    package_name,
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if getattr(proc, "returncode", 1) != 0:
+            continue
+        output = (getattr(proc, "stdout", "") or "").strip()
+        if "\t" not in output:
+            continue
+        status, raw_version = output.split("\t", 1)
+        if "install ok installed" not in status:
+            continue
+        raw_version = raw_version.strip()
+        if not raw_version:
+            continue
+        try:
+            return Version.parse(raw_version), raw_version
+        except ValueError:
+            continue
+    return None
 
 
 def _read_identity_version(
@@ -323,9 +331,10 @@ def installed_votustel_version(
 ) -> InstalledVersion:
     """Read the installed VOTUSTEL version, never a hardcoded fallback.
 
-    The ``votustel-desktop`` package version is used when dpkg reports it as
-    installed. Otherwise the ``VERSION`` value in the VOTUSTEL identity module
-    is read. If neither source exists, an :class:`UpdateError` is raised.
+    The ``votustel-desktop-kit`` or legacy ``votustel-desktop`` package version
+    is used when dpkg reports it as installed. Otherwise the ``VERSION`` value
+    in the VOTUSTEL identity module is read. If neither source exists, an
+    :class:`UpdateError` is raised.
     """
 
     package_version = _read_dpkg_version(runner)
@@ -340,7 +349,7 @@ def installed_votustel_version(
 
     raise UpdateError(
         "Cannot read the installed VOTUSTEL version. "
-        "The votustel-desktop package or the VOTUSTEL identity module is missing."
+        "The VOTUSTEL desktop package or the VOTUSTEL identity module is missing."
     )
 
 
@@ -1131,8 +1140,11 @@ def download_update(
 def install_command(deb_path: str | Path) -> list[str]:
     """Return the PolicyKit command that installs only the local .deb.
 
-    ``--no-upgrade`` stops apt from upgrading packages that are already
-    installed. The command never upgrades the system or refreshes repositories.
+    ``--no-remove`` aborts if apt would remove any installed package. The
+    command does not use ``--no-upgrade``: apt-get skips an installed package
+    with the same name under that flag, which would block VOTUSTEL updates.
+    Only the local VOTUSTEL ``.deb`` is passed; installed Ubuntu packages are
+    left in place and no system upgrade or repository refresh is run.
     """
 
     pkexec = shutil.which("pkexec") or "/usr/bin/pkexec"
@@ -1144,7 +1156,7 @@ def install_command(deb_path: str | Path) -> list[str]:
         "install",
         "-y",
         "--no-install-recommends",
-        "--no-upgrade",
+        "--no-remove",
         str(path),
     ]
 

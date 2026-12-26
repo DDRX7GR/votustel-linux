@@ -1,0 +1,59 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: votustel-desktop-kit
+Upstream-Contact: VOTUSTEL Linux contributors <noreply@votustel.invalid>
+Source: https://github.com/DDRX7GR/votustel-linux
+
+Files: *
+Copyright: 2026 VOTUSTEL Linux contributors
+License: MIT
+
+Files: usr/share/votustel/branding/*
+ usr/share/backgrounds/votustel/*
+ usr/share/icons/Votustel/*
+ usr/share/icons/hicolor/*
+ usr/share/pixmaps/*
+Copyright: 2026 VOTUSTEL Linux contributors
+License: CC-BY-SA-4.0
+
+Files: usr/share/themes/Votustel-Dark/*
+Copyright: 2026 VOTUSTEL Linux contributors
+License: GPL-3.0-or-later
+Comment: The Votustel-Dark theme is derived from Ubuntu Yaru under
+ GPL-3.0-or-later. See usr/share/themes/Votustel-Dark/NOTICE.md and
+ usr/share/themes/Votustel-Dark/COPYING-GPL-3.
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+
+License: CC-BY-SA-4.0
+ The original VOTUSTEL artwork is licensed under Creative Commons
+ Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+ Full licence text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+ The full project artwork licence is in usr/share/doc/votustel-desktop/LICENSE-ARTWORK.
+
+License: GPL-3.0-or-later
+ The full text of the GNU General Public License version 3 is in
+ usr/share/themes/Votustel-Dark/COPYING-GPL-3 and on Debian and Ubuntu systems
+ in /usr/share/common-licenses/GPL-3.
+
+Comment: Ubuntu, GNOME, GTK, libadwaita and Python keep their own upstream
+ copyrights and licences. Installing this package does not change Ubuntu
+ packages or Ubuntu repositories.
+Comment: SIMULATED telco branding, free non-commercial fan project, not affiliated
+ with Vodafone, Optus or Telstra.

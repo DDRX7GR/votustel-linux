@@ -559,7 +559,7 @@ def _control_fields(path: Path) -> dict[str, str]:
 
 def test_package_metadata_is_consistent_with_lists() -> None:
     desktop = _control_fields(ROOT / "packages/votustel-desktop/DEBIAN/control")
-    assert desktop["Package"] == "votustel-desktop"
+    assert desktop["Package"] == "votustel-desktop-kit"
     assert desktop["Version"] == "1.0.2"
     assert desktop["Architecture"] == "all"
     for dep in (
@@ -568,11 +568,13 @@ def test_package_metadata_is_consistent_with_lists() -> None:
     ):
         assert dep in desktop["Depends"], f"votustel-desktop Depends missing {dep}"
     assert "preview" in desktop["Description"].lower()
-    # Desktop 1.0.2 carries the Updater and cleanly replaces the older
-    # separate updater package when a 1.0.1 system updates.
-    assert desktop["Breaks"] == "votustel-updater (<= 1.0.2)"
-    assert desktop["Replaces"] == "votustel-updater (<= 1.0.2)"
-    assert desktop["Provides"] == "votustel-updater (= 1.0.2)"
+    # Desktop 1.0.2 carries the Updater. It uses a new package name because
+    # Updater 1.0.1 runs apt-get with --no-upgrade, which skips an installed
+    # package with the same name. Breaks/Replaces removes the old desktop and
+    # updater packages in the same apt step.
+    assert desktop["Breaks"] == "votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)"
+    assert desktop["Replaces"] == "votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)"
+    assert desktop["Provides"] == "votustel-desktop (= 1.0.2), votustel-updater (= 1.0.2)"
     assert "Updater" in desktop["Description"]
 
     postinst = ROOT / "packages/votustel-desktop/DEBIAN/postinst"
@@ -823,6 +825,7 @@ def test_build_deb_bundles_updater_into_desktop_and_keeps_standalone_build() -> 
     assert 'bash "$ROOT/scripts/assemble-overlay.sh" "$STAGE" --package' in build
     assert 'install_updater_tree "$STAGE"' in build
     assert 'install_updater_tree "$UP_STAGE"' in build
+    assert "packages/votustel-desktop-kit/usr/share/doc/votustel-desktop-kit/copyright" in build
     assert 'votustel-desktop_${VERSION}_all.deb' in build
     assert 'votustel-dev-cyber_${VERSION}_all.deb' in build
     assert 'votustel-updater_${UPDATER_VERSION}_all.deb' in build

@@ -106,7 +106,22 @@ def test_installed_version_comes_from_dpkg_package_when_installed():
     assert installed.raw == "3.1.0-1ubuntu1"
     assert installed.version == Version.parse("3.1.0")
     assert runner.calls[0][:2] == ["dpkg-query", "-W"]
-    assert runner.calls[0][-1] == "votustel-desktop"
+    assert runner.calls[0][-1] == "votustel-desktop-kit"
+
+
+def test_installed_version_falls_back_to_legacy_desktop_package():
+    calls = []
+
+    def runner(args, **kwargs):
+        calls.append(list(args))
+        if args[-1] == "votustel-desktop-kit":
+            return SimpleNamespace(returncode=1, stdout="", stderr="no package")
+        return SimpleNamespace(returncode=0, stdout="install ok installed\t1.0.2\n", stderr="")
+
+    installed = installed_votustel_version(runner=runner)
+    assert installed.source == "dpkg"
+    assert installed.raw == "1.0.2"
+    assert [call[-1] for call in calls] == ["votustel-desktop-kit", "votustel-desktop"]
 
 
 def test_installed_version_falls_back_to_identity_module(tmp_path: Path):
@@ -871,8 +886,10 @@ def test_install_command_uses_pkexec_and_only_the_local_deb(tmp_path: Path):
     command = install_command(deb)
     assert "pkexec" in command[0]
     assert "apt-get" in command[1]
-    assert command[2:6] == ["install", "-y", "--no-install-recommends", "--no-upgrade"]
+    assert command[2:6] == ["install", "-y", "--no-install-recommends", "--no-remove"]
     assert command[6] == str(deb.resolve())
+    # --no-upgrade would skip the installed VOTUSTEL package itself.
+    assert "--no-upgrade" not in command
     assert "upgrade" not in command and "dist-upgrade" not in command
     joined = " ".join(command).lower()
     for forbidden in ("dist-upgrade", "apt-get update", "sources.list"):
@@ -909,7 +926,7 @@ def test_install_update_runs_command_and_reports_success_or_failure(tmp_path: Pa
 
 def test_links_disclaimer_and_ui_source_contract():
     assert PROJECT_URL == "https://github.com/DDRX7GR/votustel-linux"
-    assert V1_RELEASE_URL == "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1"
+    assert V1_RELEASE_URL == "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.2"
     assert DISCLAIMER_LINE == (
         "SIMULATED telco branding, free non-commercial fan project, not affiliated "
         "with Vodafone, Optus or Telstra"
@@ -1012,8 +1029,11 @@ def test_updater_docs_exist():
     assert "pkexec" in readme
     assert "no background service" in readme.lower()
     assert "https://github.com/DDRX7GR/votustel-linux" in readme
+    assert "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.2" in readme
     assert "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1" in readme
     assert "updater-v1.0.2" in readme
+    assert "votustel-desktop-kit" in readme
+    assert "--no-remove" in readme
     assert "releases.atom" in readme
     assert "manifest" in readme
     assert "Vodafone, Optus or Telstra" in readme
