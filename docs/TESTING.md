@@ -1,9 +1,11 @@
 # Testing and verification report
 
-This document records what was tested for VOTUSTEL Linux 1.0.1 "kit", what
-passed, and what remains untested. The image was built in an Ubuntu 24.04 LTS
-KVM build VM and tested in separate QEMU/KVM virtual machines for the live
-session and the installed system.
+This document records what was tested for VOTUSTEL Linux 1.0.1 "kit" and for
+the VOTUSTEL Linux 1.0.2 "kit" patch release, what passed, and what remains
+untested. The 1.0.1 image was built in an Ubuntu 24.04 LTS KVM build VM and
+tested in separate QEMU/KVM virtual machines for the live session and the
+installed system. VOTUSTEL Linux 1.0.2 is a package-only patch; no 1.0.2 ISO
+was built, and its update path was tested in a clean 1.0.1 VM (section 8).
 
 ## 1. Final ISO and packages
 
@@ -32,11 +34,23 @@ Package files built from the same source:
 updater 1.0.2 package is listed in section 7; the 1.0.1 ISO and its assets are
 unchanged.
 
+VOTUSTEL Linux 1.0.2 patch release packages (no 1.0.2 ISO was built):
+
+| File | Package | Size (bytes) | SHA-256 |
+| --- | --- | ---: | --- |
+| `votustel-desktop_1.0.2_all.deb` | `votustel-desktop-kit` 1.0.2 | 2,359,854 | `037e64323de37b8c081a7ec37b309b36dea2a5066537f79284e44ec0a8de85d4` |
+| `votustel-updater_1.0.2_all.deb` | `votustel-updater` 1.0.2 | 39,962 | `813600b024f38964847563633f1035b1e46ce64e3b31f56e435261f6ac25bf46` |
+| `votustel-dev-cyber_1.0.2_all.deb` | `votustel-dev-cyber` 1.0.2 | 2,632 | `2e35bfb42b61da3a0b904e4232a468caabc2cf2b0a404fd6438b0770a1f6114a` |
+
+The v1.0.2 GitHub release carries `votustel-desktop_1.0.2_all.deb`; the
+standalone updater package is on the `updater-v1.0.2` release; the optional
+dev-cyber package was built locally and not uploaded to a release.
+
 ## 2. Test summary
 
 | Check | Result |
 | --- | --- |
-| Python test suite | **Passed** — 122 tests (109 at the 1.0.1 build plus 13 updater fallback tests), including 4 metainfo/copyright tests; `appstreamcli validate --no-net --no-color --strict` passes on all 5 VOTUSTEL metainfo files |
+| Python test suite | **Passed** — **124 tests** (109 at the 1.0.1 build, 13 updater fallback tests, plus 2 for the 1.0.2 package rename/legacy detection), including 4 metainfo/copyright tests; `appstreamcli validate --no-net --no-color --strict` passes on all 5 VOTUSTEL metainfo files |
 | Full ISO build | **Passed** — debootstrap, apt, chroot setup, initramfs, `mksquashfs`, signed ESP and `xorriso` completed |
 | BIOS boot of final ISO in QEMU/KVM | **Passed** — live desktop reached at 1280x800 |
 | Live desktop branding | **Passed** — VOTUSTEL 1.0.1 "kit" identity, wallpaper, Votustel-Dark and Votustel themes, branded dock and Show Apps icon |
@@ -65,8 +79,9 @@ unchanged.
   `tests/test_metainfo.py` validates XML structure, package shipping and
   `appstreamcli validate --no-net --no-color --strict` on every file.
 - **Machine-readable copyright**: added DEP-5 `copyright` files for
-  `votustel-desktop`, `votustel-updater` and `votustel-dev-cyber` with
-  `License: MIT`; the updater package also installs `LICENSE-ARTWORK`.
+  `votustel-desktop`, `votustel-desktop-kit`, `votustel-updater` and
+  `votustel-dev-cyber` with `License: MIT`; the updater package also installs
+  `LICENSE-ARTWORK`.
 - **Icon packaging conflict**: current Ubuntu `epiphany-browser-data` owns
   `/usr/share/icons/hicolor/scalable/apps/org.gnome.Epiphany.svg`. The overlay
   now installs stock GNOME app icon overrides only in
@@ -177,16 +192,97 @@ change. The 1.0.1 ISO and its assets were not rebuilt or changed.
 
 | Check | Result |
 | --- | --- |
-| Package | `iso/votustel-updater_1.0.2_all.deb` — **39,408 bytes**, SHA-256 `b38ec12fa69e880021acd79f219c52325f3757c785421ed7f7dd9eec7152b787` |
+| Package | `iso/votustel-updater_1.0.2_all.deb` — originally **39,408 bytes**, SHA-256 `b38ec12fa69e880021acd79f219c52325f3757c785421ed7f7dd9eec7152b787`; refreshed in the 1.0.2 delivery cycle to **39,962 bytes**, SHA-256 `813600b024f38964847563633f1035b1e46ce64e3b31f56e435261f6ac25bf46` (section 8) |
 | AppStream metainfo | `appstreamcli validate --no-net --no-color --strict` returned rc=0 (1 pedantic notice) |
-| Python test suite | **Passed** — 122 tests, including real HTTP 403 mapping, API down, bad JSON and JSON error objects/junk lists, missing feed, Atom prerelease skipping, missing/invalid manifest checksum, bad checksum download, up-to-date fallbacks and the calm all-sources-failed message |
+| Python test suite | **Passed** — 122 tests at this stage (124 after the 1.0.2 package fix), including real HTTP 403 mapping, API down, bad JSON and JSON error objects/junk lists, missing feed, Atom prerelease skipping, missing/invalid manifest checksum, bad checksum download, up-to-date fallbacks and the calm all-sources-failed message |
 | Real GitHub API | Extracted 1.0.2 core returned `up_to_date` for installed 1.0.1, source `GitHub releases API` |
 | Real Atom fallback | API forced to HTTP 403; real `releases.atom` returned `update_available`, source `GitHub releases feed`, checksum `2a0a1a93b2eac6035548f56dfe5b9d96b2772054a2d79cfeac17ec057026d9f3` |
 | Real manifest fallback | API 403 and feed 404; real manifest returned `update_available`, source `VOTUSTEL update manifest`; downloaded `votustel-desktop_1.0.1_all.deb` from the manifest mirror: 2,331,392 bytes, SHA-256 `2a0a1a93b2eac6035548f56dfe5b9d96b2772054a2d79cfeac17ec057026d9f3` |
 | Up to date via fallback | Installed 1.0.1 with API 403 and feed 404 returned `up_to_date`, source `VOTUSTEL update manifest` |
 | All sources failed | `AllSourcesFailed` user message: `Could not check for updates. GitHub may be rate limiting requests, or this network is blocking GitHub. Try again later.` |
 
-## 8. Known limits and untested items
+## 8. VOTUSTEL Linux 1.0.2 delivery verification
+
+VOTUSTEL Linux 1.0.2 is a patch release that delivers VOTUSTEL Updater 1.0.2
+with fallback update sources to existing 1.0.1 systems through Updater 1.0.1,
+with no manual updater install. No 1.0.2 ISO was built. The v1.0 and v1.0.1
+releases, ISOs and assets were not changed.
+
+### 8.1 Package-name fix found in the VM test
+
+Updater 1.0.1 runs `apt-get install -y --no-install-recommends --no-upgrade
+<local deb>`. `--no-upgrade` tells apt-get to skip a package that is already
+installed under the same name and still exit 0. A v1.0.2 package named
+`votustel-desktop` was therefore skipped on a 1.0.1 system: Updater 1.0.1
+reported success, but `votustel-desktop` and `votustel-updater` stayed at 1.0.1.
+
+The fix keeps the asset filename `votustel-desktop_1.0.2_all.deb` and names the
+dpkg package `votustel-desktop-kit` 1.0.2:
+
+- `Breaks: votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)`
+- `Replaces: votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)`
+- `Provides: votustel-desktop (= 1.0.2), votustel-updater (= 1.0.2)`
+
+When Updater 1.0.1 installs the v1.0.2 asset, one apt transaction removes the
+old `votustel-desktop 1.0.1` and `votustel-updater 1.0.1` packages and installs
+`votustel-desktop-kit 1.0.2` with Updater 1.0.2 and its own
+`/usr/share/doc/votustel-desktop-kit/` files. The bundled Updater 1.0.2 also
+fixes the install command for future updates:
+`pkexec apt-get install -y --no-install-recommends --no-remove <local deb>`.
+`--no-remove` aborts if apt would remove an installed package; `--no-upgrade`
+is no longer passed because it skips the VOTUSTEL package itself. Only the
+local VOTUSTEL `.deb` is passed, never an Ubuntu package, and the SHA-256 is
+checked before install. Updater 1.0.2 reads the installed version from
+`votustel-desktop-kit`, then the older `votustel-desktop`, then the identity
+module.
+
+### 8.2 Clean 1.0.1 VM update proof
+
+Test setup: the unchanged `iso/VOTUSTEL-Linux-1.0.1-amd64.iso` (SHA-256
+`eb39c05f7bafefef0739f6b6d87d01850ed70f74c9361a71771d8e809954945a`) booted in
+QEMU/KVM (BIOS, 2 vCPU, 4 GiB RAM, 1280x800, blank 20 GiB virtio disk),
+GitHub reachable. The Updater was opened from GNOME app search, as a desktop
+user would, not from a shell background job. Evidence screenshots are in
+`build/vm/102-evidence/`.
+
+| Step | Command / action | Result | Evidence |
+| --- | --- | --- | --- |
+| 1. Before update | `dpkg-query -W votustel-desktop votustel-updater; dpkg-query -W votustel-desktop-kit; sha256sum /usr/lib/votustel-updater/votustel_updater/core.py` | `votustel-desktop 1.0.1`, `votustel-updater 1.0.1`; kit not found; old core SHA-256 `c5fd25535965413a209c70a35223f4e2627533c0222f5b549e5c859bfbaa4229` | `run1-01-pre-update.png` |
+| 2. Updater 1.0.1 check | Clicked **Check for updates** | Window showed Installed VOTUSTEL version `1.0.1` (read from `votustel-desktop`), offered Version `1.0.2` with release notes and asset SHA-256 `037e6432…85d4` | `02-updater-1.0.1-installed.png`, `03-offer-1.0.2.png`, `04-release-notes-hash.png` |
+| 3. Install click | Clicked **Download and install update** | Updater 1.0.1 downloaded the asset, verified SHA-256, ran apt, and showed Installed VOTUSTEL version `1.0.2` and "Update installed. Reopen VOTUSTEL Updater to see the new version." | `05-update-installed-message.png` |
+| 4. Apt transaction | `tail -12 /var/log/apt/history.log` | Commandline `/usr/bin/apt-get install -y --no-install-recommends --no-upgrade /tmp/votustel-updater-rytlf86w/votustel-desktop_1.0.2_all.deb`; Requested-By `votustel (1000)`; `Install: votustel-desktop-kit:amd64 (1.0.2)`; `Remove: votustel-updater:amd64 (1.0.1), votustel-desktop:amd64 (1.0.1)`; no Ubuntu package upgraded or removed | `07-apt-history-transaction.png` |
+| 5. Package state | `dpkg -l votustel-desktop votustel-updater votustel-desktop-kit \| tail -6` | `ii votustel-desktop-kit 1.0.2 all`; `un votustel-desktop` and `un votustel-updater` | `06-dpkg-kit-installed.png` |
+| 6. Installed updater hash | `sha256sum /usr/lib/votustel-updater/votustel_updater/core.py` | `247c2d64086462df0a5dee75db8953055338fdd859f777b6b2afd5faef0cbd0a`, equal to the bundled core in `votustel-desktop_1.0.2_all.deb` and the standalone updated package | `07-apt-history-transaction.png` |
+| 7. Reopened Updater 1.0.2 | Opened from GNOME app search | Shows Installed VOTUSTEL version `1.0.2` "Read from the installed VOTUSTEL package.", v1.0.2 release link, and the disclaimer naming only Vodafone, Optus and Telstra | `08-updater-1.0.2-version.png` |
+| 8. Real GitHub API | Clicked **Check for updates** | `You are up to date`; `Answer from GitHub releases API.` | `09-api-up-to-date.png` |
+| 9. API forced to HTTP 403 | Confirmed `https://httpbin.org/status/403` returns `403`; launched Updater with `VOTUSTEL_UPDATER_RELEASES_URL=https://httpbin.org/status/403`; clicked **Check for updates** | `You are up to date`; `Answer from GitHub releases feed.` | `10-api-403-feed-fallback.png`, `12-terminal-fallback-commands.png` |
+| 10. API and feed forced to HTTP 403 | Launched Updater with both `VOTUSTEL_UPDATER_RELEASES_URL` and `VOTUSTEL_UPDATER_ATOM_URL` set to `https://httpbin.org/status/403`; clicked **Check for updates** | `You are up to date`; `Answer from VOTUSTEL update manifest.` | `11-api-feed-403-manifest-fallback.png`, `12-terminal-fallback-commands.png` |
+
+The fallback manifest used in step 10 is the Freebuff Sites preview manifest:
+
+- URL: `https://votustel-updater-manifest-syg93f-preview.freebuff.site/manifest.json`
+- `version`: `1.0.2`; `tag_name`: `v1.0.2`; `asset_name`: `votustel-desktop_1.0.2_all.deb`
+- `size`: `2359854`; `sha256`: `037e64323de37b8c081a7ec37b309b36dea2a5066537f79284e44ec0a8de85d4`
+- Mirror: `https://votustel-updater-manifest-syg93f-preview.freebuff.site/votustel-desktop_1.0.2_all.deb` — downloaded over HTTPS, 2,359,854 bytes, SHA-256 `037e6432…85d4`, matches the release asset and manifest.
+- The manifest release notes include the simulated-features note, licences and the exact disclaimer "SIMULATED telco branding, free non-commercial fan project, not affiliated with Vodafone, Optus or Telstra". The production environment of the Sites project remains unpublished pending Ohe's approval; the preview URL is live.
+
+### 8.3 Published release checks
+
+| Item | Value |
+| --- | --- |
+| GitHub release | `v1.0.2` ("VOTUSTEL Linux 1.0.2"), <https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.2> |
+| Release asset | `votustel-desktop_1.0.2_all.deb` — 2,359,854 bytes — SHA-256 `037e64323de37b8c081a7ec37b309b36dea2a5066537f79284e44ec0a8de85d4`; downloaded from GitHub and hash checked |
+| Standalone updater release | `updater-v1.0.2`, <https://github.com/DDRX7GR/votustel-linux/releases/tag/updater-v1.0.2>; refreshed asset `votustel-updater_1.0.2_all.deb` — 39,962 bytes — SHA-256 `813600b024f38964847563633f1035b1e46ce64e3b31f56e435261f6ac25bf46`; downloaded from GitHub and hash checked |
+| Release notes | `build/vm/102-evidence/release-body.md`; includes what changed, asset sizes/SHA-256, simulated features, licences and the exact Vodafone/Optus/Telstra disclaimer |
+| Unchanged releases | v1.0 and v1.0.1 release records, ISOs, desktop/updater 1.0.1 assets, updater-v1.0.0 asset and updater-v1.0.2 tag verified unchanged (the standalone updater asset on updater-v1.0.2 was refreshed; v1.0/v1.0.1 were not touched) |
+| AppStream strict | `appstreamcli validate --no-net --no-color --strict` passes on all 5 metainfo files (rc=0) |
+| Python tests | **124 passed** |
+
+The refreshed standalone updater package was not installed separately in a VM;
+the clean 1.0.1 VM tested the byte-identical bundled updater files from the
+desktop package.
+
+## 9. Known limits and untested items
 
 - **Secure Boot**: the ISO carries Ubuntu's signed shim and GRUB; non-Secure-
   Boot UEFI boot was verified on the 1.0 boot chain, not re-run on 1.0.1.
@@ -198,18 +294,20 @@ change. The 1.0.1 ISO and its assets were not rebuilt or changed.
 - **Optional `--with-dev-cyber` ISO** and dev-cyber install script were not
   run; the preview `.deb` files are tested locally.
 - **VirtualBox** was not tested; only QEMU/KVM with `-vga std` was used.
-- **Updater 1.0.2 UI**: the source label and the calm all-sources-failed
-  message are covered by `tests/test_updater.py` and by live core checks, but
-  the 1.0.2 GTK window was not opened in a VM in this cycle. The earlier
-  updater package VM test covered the up-to-date path and the real GitHub API;
-  the 1.0.1 VMs tested the bundled 1.0.1 updater.
+- **Updater 1.0.2 UI**: the GTK window was opened in a clean 1.0.1 VM in
+  section 8 and showed installed 1.0.2, the real GitHub API up-to-date result,
+  the Atom feed fallback and the manifest fallback. The calm all-sources-failed
+  message is covered by `tests/test_updater.py`; the all-three-sources-failed
+  case was not separately clicked through in the GTK window. The refreshed
+  standalone updater package was not installed separately; its files are
+  byte-identical to the bundled updater tested in the VM.
 - **Network Status, Support Centre and Speed Test windows** were not re-opened
   in the 1.0.1 VMs; their desktop entries, icons and search results were
   checked.
 - **Checksums are integrity only**: `iso/*.sha256` and `iso/SHA256SUMS.debs`
   are not signatures.
 
-## 9. Reproducing these checks
+## 10. Reproducing these checks
 
 ```bash
 # Python test suite (no root; needs appstreamcli for the metadata test)
