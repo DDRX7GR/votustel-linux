@@ -174,7 +174,9 @@ script does not claim an ISO is bootable just because xorriso succeeded.
   package (source in `updater/`). Version 1.0.2 adds the Atom feed and static
   manifest fallback sources, reads the installed version from
   `votustel-desktop-kit` or `votustel-desktop`, and installs future updates
-  with `pkexec apt-get install -y --no-install-recommends --no-remove`. It
+  with `pkexec apt-get install -y --no-install-recommends <local .deb>` (no
+  `--no-upgrade` or `--no-remove`, so apt can replace older VOTUSTEL packages
+  through Breaks/Replaces). It
   installs the app, launcher, desktop entry, AppStream metadata and icon under
   `/usr/share/applications`, `/usr/bin` and `/usr/share/icons` for all users.
   `scripts/build-iso.sh` installs only `votustel-desktop_1.0.2_all.deb` (which
@@ -249,13 +251,13 @@ and `xorriso`. The final artifacts are:
 - `iso/votustel-updater_1.0.1_all.deb` — 35,234 bytes
 - Build logs: `build/vm/101-logs.tgz`
 - Standalone updater 1.0.2 built later: `iso/votustel-updater_1.0.2_all.deb` —
-  39,962 bytes, SHA-256
-  `813600b024f38964847563633f1035b1e46ce64e3b31f56e435261f6ac25bf46`
-  (refreshed with the package detection and `--no-remove` install-command fix)
+  40,026 bytes, SHA-256
+  `2793c8125efb117a3fb215e27970065f29e73418594110920dcf9cdd5d5b7835`
+  (refreshed with the package detection and install-command fix)
 - VOTUSTEL Linux 1.0.2 patch package built without ISO:
   `iso/votustel-desktop_1.0.2_all.deb` (dpkg package `votustel-desktop-kit`) —
-  2,359,854 bytes, SHA-256
-  `037e64323de37b8c081a7ec37b309b36dea2a5066537f79284e44ec0a8de85d4`
+  2,359,996 bytes, SHA-256
+  `d6ea43a8ab5e2376e592633ef951965c0cead66e369f9a36680867496f53c287`
 
 The 1.0.1 ISO was boot-tested in QEMU/KVM (BIOS): live desktop, bundled
 Updater, Quick Fix, installer shortcut click to Calamares, a fresh erase-disk
