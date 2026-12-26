@@ -147,6 +147,19 @@ for meta in org.votustel.NetworkStatus.metainfo.xml org.votustel.SupportCentre.m
     install -m 0644 "$ROOT/config/metainfo/$meta" "$DEST/usr/share/metainfo/$meta"
 done
 
+# VOTUSTEL Mobile Companion desktop service documentation and user unit.
+# The service code and commands are already copied with apps/ and bin/. No
+# autostart file is written to /etc in --package mode.
+install -d "$DEST/usr/lib/systemd/user" "$DEST/usr/share/doc/votustel-companion"
+install -m 0644 "$ROOT/config/systemd/user/votustel-companion.service" \
+    "$DEST/usr/lib/systemd/user/votustel-companion.service"
+for doc in README.md API.md SECURITY.md TESTING.md VM-COMPATIBILITY.md; do
+    install -m 0644 "$ROOT/docs/companion/$doc" \
+        "$DEST/usr/share/doc/votustel-companion/$doc"
+done
+install -m 0644 "$ROOT/mobile/README.md" \
+    "$DEST/usr/share/doc/votustel-companion/MOBILE-README.md"
+
 # Local VOTUSTEL start page (default browser homepage and bookmark target).
 install -d "$DEST/usr/share/votustel/start"
 cp -a "$ROOT/config/start/." "$DEST/usr/share/votustel/start/"

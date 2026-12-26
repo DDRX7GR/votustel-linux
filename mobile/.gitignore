@@ -1,0 +1,19 @@
+# Local machine paths and Android build output
+local.properties
+.gradle/
+build/
+**/build/
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Never commit signing material or passwords
+keystore.properties
+*.jks
+*.keystore
+signing/
+
+# Built APKs are attached to GitHub releases, not stored in git
+dist/*.apk

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=VOTUSTEL Mobile Companion Service
+Comment=Local Bluetooth and Wi-Fi companion service for the VOTUSTEL Mobile Companion Android app
+Exec=/usr/bin/votustel-companiond
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

@@ -59,6 +59,20 @@ All VOTUSTEL apps ship valid AppStream metainfo under `/usr/share/metainfo`
 (Utility category, OARS 1.1 content rating, MIT licence) and
 machine-readable `copyright` files under `/usr/share/doc`.
 
+## Mobile Companion (development)
+
+The `mobile/` folder contains **VOTUSTEL Mobile Companion**, a native Android
+app for VOTUSTEL Linux desktop installs, and `apps/votustel_companion/`
+contains its local desktop service. It supports local Bluetooth and Wi-Fi/LAN
+connections, authenticated pairing, system readings, allow-listed desktop
+settings and desktop messages. It has no cloud relay, internet discovery or
+remote desktop. Desktop update installation through the companion stays
+disabled until a real Ed25519 update signing key and signed manifest are
+published. See `mobile/README.md` and `docs/companion/` for build, API, security,
+testing and VM notes. These files are not part of the released v1.0.2 assets.
+
+> SIMULATED telco branding, free non-commercial fan project, not affiliated with Vodafone, Optus or Telstra
+
 ## Licence
 
 - Code: MIT (see `LICENSE`)
