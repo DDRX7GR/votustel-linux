@@ -274,7 +274,7 @@ The fallback manifest used in step 10 is the Freebuff Sites preview manifest:
 | Release asset | `votustel-desktop_1.0.2_all.deb` — 2,359,854 bytes — SHA-256 `037e64323de37b8c081a7ec37b309b36dea2a5066537f79284e44ec0a8de85d4`; downloaded from GitHub and hash checked |
 | Standalone updater release | `updater-v1.0.2`, <https://github.com/DDRX7GR/votustel-linux/releases/tag/updater-v1.0.2>; refreshed asset `votustel-updater_1.0.2_all.deb` — 39,962 bytes — SHA-256 `813600b024f38964847563633f1035b1e46ce64e3b31f56e435261f6ac25bf46`; downloaded from GitHub and hash checked |
 | Release notes | `build/vm/102-evidence/release-body.md`; includes what changed, asset sizes/SHA-256, simulated features, licences and the exact Vodafone/Optus/Telstra disclaimer |
-| Unchanged releases | v1.0 and v1.0.1 release records, ISOs, desktop/updater 1.0.1 assets, updater-v1.0.0 asset and updater-v1.0.2 tag verified unchanged (the standalone updater asset on updater-v1.0.2 was refreshed; v1.0/v1.0.1 were not touched) |
+| Unchanged releases | v1.0 and v1.0.1 release records, ISOs, desktop/updater 1.0.1 assets and updater-v1.0.0 asset verified unchanged. The standalone updater asset on `updater-v1.0.2` and the `updater-v1.0.2` tag were refreshed to the final 1.0.2 source commit to match the updated package; v1.0 and v1.0.1 were not touched. |
 | AppStream strict | `appstreamcli validate --no-net --no-color --strict` passes on all 5 metainfo files (rc=0) |
 | Python tests | **124 passed** |
 
