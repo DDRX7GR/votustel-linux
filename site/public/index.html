@@ -293,6 +293,23 @@ h2{font-size:clamp(1.6rem,3.6vw,2.3rem);line-height:1.15;letter-spacing:-.01em;m
 .sim-note svg{width:18px;height:18px;flex:none;margin-top:.12rem;color:var(--teal)}
 .sim-note b{color:var(--teal)}
 
+/* Live version sync */
+.sync-note{
+  margin:1rem 0 0;font-size:.86rem;line-height:1.5;
+  color:#bfe3da;background:rgba(46,184,114,.07);border:1px dashed var(--green-dim);
+  border-radius:10px;padding:.6rem .8rem;max-width:58ch;
+}
+.sync-note[hidden]{display:none}
+.sync-note b{color:var(--teal)}
+.patch-row{
+  display:block;background:rgba(46,184,114,.06);border:1px dashed var(--green-dim);
+  border-radius:10px;padding:.55rem .75rem;font-size:.84rem;line-height:1.5;color:#bfe3da;margin:.7rem 0;
+}
+.patch-row[hidden]{display:none}
+.patch-row b{font-family:var(--mono);color:var(--teal);font-weight:700}
+.patch-row code{font-family:var(--mono);font-size:.8rem;color:#dff6f0}
+.hash-box[hidden]{display:none}
+
 /* Version ladder */
 .ladder{display:grid;grid-template-columns:repeat(5,1fr);gap:.8rem;margin-top:.4rem}
 @media (max-width:880px){.ladder{grid-template-columns:repeat(2,1fr)}}
@@ -420,7 +437,7 @@ footer{border-top:1px solid var(--line);background:var(--bg-deep);padding:2.4rem
   <div class="wrap hero-grid">
     <div>
       <div class="eyebrow">
-        <span class="chip green">V1.0.1 “KIT” IS OUT</span>
+        <span class="chip green" id="hero-chip">V1.0.1 “KIT” IS OUT</span>
         <span class="chip">UBUNTU 24.04 LTS · GNOME</span>
         <span class="chip">FAN PARODY · FREE</span>
       </div>
@@ -430,12 +447,13 @@ footer{border-top:1px solid var(--line);background:var(--bg-deep);padding:2.4rem
       <div class="cta-row">
         <a class="btn btn-primary" href="https://github.com/DDRX7GR/votustel-linux/releases/download/v1.0.1/VOTUSTEL-Linux-1.0.1-amd64.iso" id="download-iso">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
-          <span>Download 1.0.1 “kit” ISO<small>1.67 GB · amd64 · free</small></span>
+          <span><span id="dl-label">Download 1.0.1 “kit” ISO</span><small id="dl-sub">1.67 GB · amd64 · free</small></span>
         </a>
         <a class="btn btn-ghost" href="#apps">See what is inside</a>
       </div>
+      <p class="sync-note" id="sync-note" hidden></p>
       <div class="hero-links">
-        <a href="https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1" rel="noopener">Release notes</a>
+        <a href="https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1" rel="noopener" id="hero-notes-link">Release notes</a>
         <a href="#checksum">SHA-256 checksum</a>
         <a href="https://github.com/DDRX7GR/votustel-linux" rel="noopener">Source on GitHub</a>
       </div>
@@ -616,31 +634,31 @@ footer{border-top:1px solid var(--line);background:var(--bg-deep);padding:2.4rem
     <h2 id="versions-title">From no bars to 5G</h2>
     <p class="section-lede">Each release climbs one rung up the signal ladder. It starts with no signal. It ends, someday, with 5G.</p>
     <ol class="ladder" style="list-style:none;padding:0;margin-inline:0">
-      <li class="step">
+      <li class="step" data-ver="1.0" data-state="Released · first try">
         <span class="ver">1.0</span>
         <span class="code">“No Signal”</span>
         <span class="mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <span class="state">Released · first try</span>
       </li>
-      <li class="step current" aria-current="true">
+      <li class="step current" aria-current="true" data-ver="1.0.1" data-state="Released">
         <span class="ver">1.0.1</span>
         <span class="code">“kit”</span>
         <span class="mini" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></span>
         <span class="state">Current release</span>
       </li>
-      <li class="step">
+      <li class="step" data-ver="1.1" data-state="Planned">
         <span class="ver">1.1</span>
         <span class="code">“3G”</span>
         <span class="mini" aria-hidden="true"><i class="on muted"></i><i class="on muted"></i><i></i><i></i><i></i></span>
         <span class="state">Planned</span>
       </li>
-      <li class="step">
+      <li class="step" data-ver="1.2" data-state="Planned">
         <span class="ver">1.2</span>
         <span class="code">“4G”</span>
         <span class="mini" aria-hidden="true"><i class="on muted"></i><i class="on muted"></i><i class="on muted"></i><i class="on muted"></i><i></i></span>
         <span class="state">Planned</span>
       </li>
-      <li class="step">
+      <li class="step" data-ver="2.0" data-state="Planned · someday">
         <span class="ver">2.0</span>
         <span class="code">“5G”</span>
         <span class="mini" aria-hidden="true"><i class="on muted"></i><i class="on muted"></i><i class="on muted"></i><i class="on muted"></i><i class="on muted"></i></span>
@@ -661,13 +679,14 @@ footer{border-top:1px solid var(--line);background:var(--bg-deep);padding:2.4rem
     <div class="release-grid">
       <div class="release-card">
         <div class="release-head">
-          <h3>VOTUSTEL Linux 1.0.1 “kit”</h3>
+          <h3 id="rel-title">VOTUSTEL Linux 1.0.1 “kit”</h3>
           <span class="sim-pill"><span class="dot"></span>STABLE</span>
         </div>
-        <p style="margin:0;color:var(--muted);font-size:.9rem">Installer shortcut fix, bundled VOTUSTEL Updater, new Quick Fix, icon fixes and valid app metadata.</p>
+        <p id="rel-summary" style="margin:0;color:var(--muted);font-size:.9rem">Installer shortcut fix, bundled VOTUSTEL Updater, new Quick Fix, icon fixes and valid app metadata.</p>
+        <div class="patch-row" id="patch-row" hidden></div>
         <div class="file-row">
-          <span>VOTUSTEL-Linux-1.0.1-amd64.iso</span>
-          <span class="size">1.67 GB · 1,670,961,152 bytes</span>
+          <span id="iso-name">VOTUSTEL-Linux-1.0.1-amd64.iso</span>
+          <span class="size" id="iso-size">1.67 GB · 1,670,961,152 bytes</span>
         </div>
         <div class="hash-box" id="checksum">
           <div class="lbl">
@@ -677,14 +696,14 @@ footer{border-top:1px solid var(--line);background:var(--bg-deep);padding:2.4rem
           <code id="hash-value">eb39c05f7bafefef0739f6b6d87d01850ed70f74c9361a71771d8e809954945a</code>
         </div>
         <div class="release-actions">
-          <a class="btn btn-primary" href="https://github.com/DDRX7GR/votustel-linux/releases/download/v1.0.1/VOTUSTEL-Linux-1.0.1-amd64.iso">
+          <a class="btn btn-primary" id="iso-download" href="https://github.com/DDRX7GR/votustel-linux/releases/download/v1.0.1/VOTUSTEL-Linux-1.0.1-amd64.iso">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
             Download ISO
           </a>
-          <a class="btn btn-ghost" href="https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1" rel="noopener">Release page &amp; notes</a>
+          <a class="btn btn-ghost" id="rel-notes-link" href="https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1" rel="noopener">Release page &amp; notes</a>
           <a class="btn btn-ghost" href="https://github.com/DDRX7GR/votustel-linux/releases" rel="noopener">All releases</a>
         </div>
-        <p class="release-note"><b>Already on 1.0?</b> The updater updates existing installs. Install the updater from the <a href="https://github.com/DDRX7GR/votustel-linux/releases/tag/updater-v1.0.0" rel="noopener">updater-v1.0.0 release</a>, then it offers you 1.0.1. The release page also has preview <code>.deb</code> packages for Ubuntu 24.04.</p>
+        <p class="release-note"><b>Already on 1.0?</b> The updater updates existing installs. Install the updater from the <a href="https://github.com/DDRX7GR/votustel-linux/releases/tag/updater-v1.0.0" rel="noopener">updater-v1.0.0 release</a>, then it offers you <span id="rel-note-target">1.0.1</span>. The release page also has preview <code>.deb</code> packages for Ubuntu 24.04.</p>
       </div>
       <div class="trial-card">
         <h3>How to try it</h3>
@@ -720,7 +739,7 @@ footer{border-top:1px solid var(--line);background:var(--bg-deep);padding:2.4rem
       </div>
     </div>
     <div class="foot-bottom">
-      <span>VOTUSTEL Linux 1.0.1 “kit” · Ubuntu 24.04 LTS + GNOME · made for fun</span>
+      <span id="foot-version">VOTUSTEL Linux 1.0.1 “kit” · Ubuntu 24.04 LTS + GNOME · made for fun</span>
       <nav aria-label="Footer">
         <a href="https://github.com/DDRX7GR/votustel-linux" rel="noopener">GitHub repo</a>
         <a href="https://github.com/DDRX7GR/votustel-linux/releases" rel="noopener">Releases</a>
@@ -810,10 +829,355 @@ footer{border-top:1px solid var(--line);background:var(--bg-deep);padding:2.4rem
 
   start();
 
+  /* ---- Live version sync ------------------------------------------------
+     Ask these sources on load and show the newest version found:
+       1. GitHub latest release redirect (.../releases/latest -> .../tag/vX.Y.Z)
+       2. archive.org updater manifest (version, tag, package, SHA-256, notes)
+       3. GitHub API latest release, as a backup (a plain cross-site read of
+          the github.com redirect is blocked by the browser, so the API is
+          also asked when the redirect cannot be read or when the archive
+          list is behind the GitHub tag).
+     If every source fails, the build-time version in the HTML stays as is. */
+  (function(){
+    var REPO = "https://github.com/DDRX7GR/votustel-linux";
+    var GH_LATEST = REPO + "/releases/latest";
+    var ARCHIVE_MANIFEST = "https://archive.org/download/votustel-linux-updater/manifest.json";
+    var API_LATEST = "https://api.github.com/repos/DDRX7GR/votustel-linux/releases/latest";
+    var TIMEOUT_MS = 7000;
+
+    var BUILD = {
+      version: "1.0.1",
+      codename: "kit",
+      summary: "Installer shortcut fix, bundled VOTUSTEL Updater, new Quick Fix, icon fixes and valid app metadata.",
+      iso: {
+        version: "1.0.1",
+        name: "VOTUSTEL-Linux-1.0.1-amd64.iso",
+        size: 1670961152,
+        sha256: "eb39c05f7bafefef0739f6b6d87d01850ed70f74c9361a71771d8e809954945a",
+        url: REPO + "/releases/download/v1.0.1/VOTUSTEL-Linux-1.0.1-amd64.iso",
+        builtin: true
+      }
+    };
+    var CODENAMES = { "1.0": "No Signal", "1.0.1": "kit", "1.1": "3G", "1.2": "4G", "2.0": "5G" };
+
+    function byId(id){ return document.getElementById(id); }
+    function setText(id, value){ var el = byId(id); if (el && value != null) el.textContent = value; }
+    function parseVersion(s){
+      if (typeof s !== "string") return null;
+      var m = /^v?(\d+(?:\.\d+){1,2})(?:$|[-+_])/i.exec(s.trim());
+      return m ? m[1] : null;
+    }
+    function cmpVer(a, b){
+      var A = String(a).split(".").map(Number), B = String(b).split(".").map(Number);
+      for (var i = 0; i < Math.max(A.length, B.length); i++){
+        var d = (A[i] || 0) - (B[i] || 0);
+        if (d) return d;
+      }
+      return 0;
+    }
+    function codenameFor(ver, text){
+      if (typeof text === "string" && text){
+        var esc = ver.replace(/\./g, "\\.");
+        var m = new RegExp("Linux\\s+" + esc + "\\s*[\\(\"“]\\s*([^)\"”]+)", "i").exec(text) ||
+                new RegExp(esc + "\\s*[\"“]([A-Za-z0-9 ]+)[\"”]", "i").exec(text);
+        if (m) return m[1].trim();
+      }
+      if (CODENAMES[ver]) return CODENAMES[ver];
+      var best = null;
+      Object.keys(CODENAMES).forEach(function(k){
+        if (cmpVer(k, ver) <= 0 && (!best || cmpVer(k, best) > 0)) best = k;
+      });
+      return best ? CODENAMES[best] : "kit";
+    }
+    function hex(s){ return typeof s === "string" && /^[0-9a-f]{64}$/i.test(s) ? s.toLowerCase() : null; }
+    function parseSize(num, unit){
+      var n = Number(String(num).replace(/,/g, ""));
+      if (!isFinite(n) || n <= 0) return null;
+      if (unit){ var u = unit.toUpperCase(); if (u === "GB") n *= 1e9; else if (u === "MB") n *= 1e6; else if (u === "KB") n *= 1e3; }
+      return Math.round(n);
+    }
+    function shortSize(bytes){
+      if (!bytes) return null;
+      return bytes / 1e9 >= 0.1 ? (bytes / 1e9).toFixed(2) + " GB" : (bytes / 1e6).toFixed(2) + " MB";
+    }
+    function longSize(bytes){
+      if (!bytes) return null;
+      return shortSize(bytes) + " · " + bytes.toLocaleString("en-AU") + " bytes";
+    }
+    function firstParagraph(notes){
+      if (typeof notes !== "string") return "";
+      var t = notes.replace(/\r/g, "").trim();
+      var cut = t.search(/\n\s*\n|\n\s*#/);
+      if (cut > -1) t = t.slice(0, cut);
+      return t.replace(/\s+/g, " ").trim();
+    }
+    function summarise(notes){
+      var p = firstParagraph(notes);
+      if (!p) return null;
+      var m = /^VOTUSTEL Linux\s+[\d.]+\s*(?:"[^"]*"|“[^”]*”|\([^)]*\))?\s*(?:—|–|-|:)\s*(.+)$/.exec(p);
+      if (m){ p = m[1]; p = p.charAt(0).toUpperCase() + p.slice(1); }
+      if (p.length > 240){ p = p.slice(0, 237).replace(/\s+\S*$/, "") + "…"; }
+      return p;
+    }
+    /* ISO asset listed in release notes: one line with the file name, size and SHA-256. */
+    function isoFromNotes(notes){
+      if (typeof notes !== "string") return null;
+      var found = null;
+      notes.split(/\r?\n/).forEach(function(line){
+        var m = /([A-Za-z0-9][A-Za-z0-9._+-]*\.iso)\b/i.exec(line);
+        if (!m) return;
+        var name = m[1];
+        var vm = /(\d+\.\d+(?:\.\d+)?)/.exec(name);
+        if (!vm) return;
+        var ver = vm[1];
+        var hm = /[0-9a-fA-F]{64}/.exec(line);
+        var bm = /([\d,][\d,]*)\s*bytes/i.exec(line) || /(\d+(?:\.\d+)?)\s*(GB|MB)\b/i.exec(line);
+        var cand = {
+          version: ver, name: name,
+          url: REPO + "/releases/download/v" + ver + "/" + encodeURIComponent(name),
+          sha256: hm ? hex(hm[0]) : null,
+          size: bm ? (bm[2] ? parseSize(bm[1], bm[2]) : parseSize(bm[1])) : null,
+          builtin: false
+        };
+        if (!found || cmpVer(cand.version, found.version) > 0 ||
+            (cand.version === found.version && cand.sha256 && !found.sha256)) found = cand;
+      });
+      return found;
+    }
+    function request(url, opts){
+      if (typeof AbortController === "undefined") return fetch(url, opts);
+      var ctl = new AbortController();
+      var timer = setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, TIMEOUT_MS);
+      var o = {};
+      for (var k in opts) o[k] = opts[k];
+      o.signal = ctl.signal;
+      return fetch(url, o).then(function(r){ clearTimeout(timer); return r; },
+        function(e){ clearTimeout(timer); throw e; });
+    }
+    function fetchJson(url){
+      return request(url, { mode: "cors", cache: "no-store" }).then(function(r){
+        if (!r.ok) throw new Error("http " + r.status);
+        return r.json();
+      });
+    }
+    /* 1. GitHub latest release redirect: readable final URL -> tag. */
+    function fromGithubRedirect(){
+      return request(GH_LATEST, { mode: "no-cors", redirect: "follow", cache: "no-store" }).then(function(r){
+        var m = /\/releases\/tag\/([^\/?#]+)/.exec((r && r.url) || "");
+        if (!m) return null;
+        var tag = decodeURIComponent(m[1]);
+        var ver = parseVersion(tag);
+        return ver ? { source: "github", version: ver, tag: tag } : null;
+      }).catch(function(){ return null; });
+    }
+    /* 2. archive.org updater manifest. */
+    function fromArchive(){
+      return fetchJson(ARCHIVE_MANIFEST).then(function(d){
+        if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+        var tag = typeof d.tag_name === "string" ? d.tag_name : null;
+        var ver = parseVersion(d.version) || parseVersion(tag);
+        if (!ver) return null;
+        var notes = typeof d.release_notes === "string" ? d.release_notes : "";
+        var pkg = null;
+        var assetName = typeof d.asset_name === "string" ? d.asset_name : "";
+        var assetUrl = typeof d.asset_url === "string" ? d.asset_url : "";
+        if (assetUrl && /\.deb(\?|$)/i.test(assetName || assetUrl)){
+          pkg = { name: assetName, url: assetUrl, size: Number(d.size) || null, sha256: hex(d.sha256), version: ver };
+        }
+        return {
+          source: "archive",
+          version: ver, tag: tag || ("v" + ver),
+          codename: codenameFor(ver, (typeof d.name === "string" ? d.name : "") + "\n" + notes),
+          summary: summarise(notes),
+          html_url: typeof d.html_url === "string" ? d.html_url : REPO + "/releases/tag/" + (tag || ("v" + ver)),
+          pkg: pkg,
+          iso: isoFromNotes(notes)
+        };
+      }).catch(function(){ return null; });
+    }
+    /* 3. GitHub API latest release (backup). */
+    function fromGithubApi(){
+      return fetchJson(API_LATEST).then(function(d){
+        if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+        var tag = typeof d.tag_name === "string" ? d.tag_name : null;
+        var ver = parseVersion(tag);
+        if (!ver) return null;
+        var notes = typeof d.body === "string" ? d.body : "";
+        var iso = null, pkg = null;
+        (Array.isArray(d.assets) ? d.assets : []).forEach(function(a){
+          if (!a || typeof a.name !== "string" || typeof a.browser_download_url !== "string") return;
+          var digest = typeof a.digest === "string" && /^sha256:/i.test(a.digest) ? hex(a.digest.slice(7)) : null;
+          if (/\.iso$/i.test(a.name)){
+            var vm = /(\d+\.\d+(?:\.\d+)?)/.exec(a.name);
+            if (vm) iso = { version: vm[1], name: a.name, url: a.browser_download_url, sha256: digest, size: Number(a.size) || null, builtin: false };
+          } else if (/\.deb$/i.test(a.name)){
+            pkg = { name: a.name, url: a.browser_download_url, size: Number(a.size) || null, sha256: digest, version: ver };
+          }
+        });
+        var notesIso = isoFromNotes(notes);
+        if (!iso) iso = notesIso;
+        else if (notesIso && notesIso.name === iso.name && !iso.sha256) iso.sha256 = notesIso.sha256;
+        return {
+          source: "github-api",
+          version: ver, tag: tag,
+          codename: codenameFor(ver, (typeof d.name === "string" ? d.name : "") + "\n" + notes),
+          summary: summarise(notes),
+          html_url: typeof d.html_url === "string" ? d.html_url : REPO + "/releases/tag/" + tag,
+          pkg: pkg, iso: iso
+        };
+      }).catch(function(){ return null; });
+    }
+
+    function sync(){
+      return fromGithubRedirect().then(function(gh){
+        return fromArchive().then(function(ar){
+          /* The redirect read works only when the browser exposes the final URL.
+             In a normal browser the github.com redirect is opaque (no CORS
+             header), and the archive list can be behind GitHub. In both cases
+             ask the GitHub API as the backup, so a stale list cannot hide a
+             new release. When the redirect worked and the archive already
+             holds the same or a newer version, the API is not touched. */
+          var covered = gh && ar && cmpVer(ar.version, gh.version) >= 0;
+          if (covered) return { gh: gh, ar: ar, api: null };
+          return fromGithubApi().then(function(api){ return { gh: gh, ar: ar, api: api }; });
+        });
+      });
+    }
+
+    function buildState(res){
+      var srcs = [res.gh, res.ar, res.api].filter(Boolean);
+      if (!srcs.length) return null;
+      var newest = srcs.reduce(function(best, s){ return !best || cmpVer(s.version, best.version) > 0 ? s : best; }, null);
+      var version = newest.version;
+      var detail = null;
+      [res.api, res.ar].forEach(function(d){ if (d && d.version === version && !detail) detail = d; });
+      var codename = detail && detail.codename ? detail.codename : codenameFor(version, "");
+      var summary = detail && detail.summary ? detail.summary
+        : (version === BUILD.version ? BUILD.summary
+        : "See the release notes on GitHub for what changed in " + version + " “" + codename + "”.");
+      var htmlUrl = detail && detail.html_url ? detail.html_url
+        : (newest.tag ? REPO + "/releases/tag/" + newest.tag : REPO + "/releases");
+      /* Newest ISO we can prove: from a source first, build-time ISO last. */
+      var isos = [];
+      if (res.ar && res.ar.iso) isos.push(res.ar.iso);
+      if (res.api && res.api.iso) isos.push(res.api.iso);
+      isos.push(BUILD.iso);
+      var iso = isos.reduce(function(best, c){
+        if (!best) return c;
+        var d = cmpVer(c.version, best.version);
+        if (d > 0) return c;
+        if (d === 0 && !c.builtin && best.builtin) return c;
+        return best;
+      }, null);
+      return { version: version, codename: codename, summary: summary, htmlUrl: htmlUrl, iso: iso, pkg: detail ? detail.pkg : null };
+    }
+
+    function applyLadder(v){
+      var steps = Array.prototype.slice.call(document.querySelectorAll(".ladder .step"));
+      if (!steps.length) return;
+      var pick = -1;
+      steps.forEach(function(step, i){ if (step.getAttribute("data-ver") === v) pick = i; });
+      if (pick < 0) steps.forEach(function(step, i){ if (cmpVer(step.getAttribute("data-ver"), v) <= 0) pick = i; });
+      if (pick < 0) pick = 0;
+      steps.forEach(function(step, i){
+        var isPick = i === pick;
+        var verEl = step.querySelector(".ver"), stEl = step.querySelector(".state");
+        step.classList.toggle("current", isPick);
+        if (isPick) step.setAttribute("aria-current", "true"); else step.removeAttribute("aria-current");
+        if (isPick){
+          if (stEl) stEl.textContent = "Current release";
+          if (verEl) verEl.textContent = v;
+        } else {
+          if (verEl) verEl.textContent = step.getAttribute("data-ver");
+          if (stEl) stEl.textContent = step.getAttribute("data-state") || "Planned";
+        }
+      });
+    }
+
+    function applyState(st){
+      var v = st.version, code = st.codename, iso = st.iso;
+      var patchOnly = cmpVer(v, iso.version) > 0;   /* newer package, no new ISO */
+      var isoCode = codenameFor(iso.version, "");
+
+      /* Hero */
+      setText("hero-chip", "V" + v + " “" + code.toUpperCase() + "” IS OUT");
+      var dl = byId("download-iso");
+      if (dl && iso.url) dl.href = iso.url;
+      setText("dl-label", "Download " + iso.version + " “" + isoCode + "” ISO");
+      var sz = shortSize(iso.size);
+      setText("dl-sub", (sz ? sz + " · " : "") + "amd64 · " + (patchOnly ? "latest system image" : "free"));
+      var note = byId("sync-note");
+      if (note){
+        note.textContent = "";
+        if (patchOnly){
+          var nb = document.createElement("b");
+          nb.textContent = "Latest release: " + v + " “" + code + "”.";
+          note.appendChild(nb);
+          note.appendChild(document.createTextNode(" It is a small package with no new ISO. The latest system image is " + iso.version + " “" + isoCode + "”. Install " + v + " with VOTUSTEL Updater."));
+          note.hidden = false;
+        } else {
+          note.hidden = true;
+        }
+      }
+
+      /* Release card */
+      setText("rel-title", "VOTUSTEL Linux " + v + " “" + code + "”");
+      setText("rel-summary", st.summary);
+      setText("iso-name", iso.name);
+      setText("iso-size", iso.size ? longSize(iso.size) : "size in the release notes");
+      var isoBtn = byId("iso-download");
+      if (isoBtn && iso.url) isoBtn.href = iso.url;
+      var pr = byId("patch-row");
+      if (pr){
+        pr.textContent = "";
+        if (patchOnly){
+          var pb = document.createElement("b");
+          pb.textContent = "Latest release " + v + " “" + code + "”";
+          pr.appendChild(pb);
+          pr.appendChild(document.createTextNode(" is a small package for existing installs, not a new ISO. "));
+          if (st.pkg && st.pkg.name){
+            pr.appendChild(document.createTextNode("VOTUSTEL Updater offers "));
+            var pc = document.createElement("code");
+            pc.textContent = st.pkg.name;
+            pr.appendChild(pc);
+            pr.appendChild(document.createTextNode(st.pkg.size ? " (" + shortSize(st.pkg.size) + ")" : ""));
+            pr.appendChild(document.createTextNode(". "));
+          }
+          pr.appendChild(document.createTextNode("The newest system image stays " + iso.version + " “" + isoCode + "”."));
+          pr.hidden = false;
+        } else {
+          pr.hidden = true;
+        }
+      }
+      /* Checksum: only the SHA-256 of the file we link, only when a source gives it. */
+      var hb = byId("checksum");
+      if (hb){
+        if (iso.sha256){ setText("hash-value", iso.sha256); hb.hidden = false; }
+        else { setText("hash-value", ""); hb.hidden = true; }
+      }
+      var rn = byId("rel-notes-link"); if (rn && st.htmlUrl) rn.href = st.htmlUrl;
+      var hn = byId("hero-notes-link"); if (hn && st.htmlUrl) hn.href = st.htmlUrl;
+      setText("rel-note-target", v);
+      setText("foot-version", "VOTUSTEL Linux " + v + " “" + code + "” · Ubuntu 24.04 LTS + GNOME · made for fun");
+      setText("dl-title", patchOnly ? ("Grab " + iso.version + " “" + isoCode + "”") : ("Grab " + v + " “" + code + "”"));
+      applyLadder(v);
+    }
+
+    function run(){
+      if (typeof fetch !== "function") return;
+      sync().then(function(res){
+        try { var st = buildState(res); if (st) applyState(st); } catch (e) {}
+      }).catch(function(){});
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
+    else run();
+  })();
+
   /* Copy checksum */
   var copyBtn = document.getElementById("copy-hash");
-  var hash = document.getElementById("hash-value").textContent.trim();
   copyBtn.addEventListener("click", function(){
+    var hash = document.getElementById("hash-value").textContent.trim();
+    if (!hash) return;
     function done(){ copyBtn.textContent = "Copied!"; setTimeout(function(){ copyBtn.textContent = "Copy"; }, 1800); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(hash).then(done, function(){ fallback(); });
