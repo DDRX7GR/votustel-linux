@@ -1,9 +1,11 @@
 # Architecture
 
-VOTUSTEL Linux 1.0.1 "kit" is an Ubuntu 24.04 LTS (noble) amd64 live and
-installer image with GNOME 46, assembled by an explicit script pipeline. This
-document explains how the pieces fit together and where the line between real
-system behaviour and fictional parody sits.
+VOTUSTEL Linux is an Ubuntu 24.04 LTS (noble) amd64 live and installer image
+with GNOME 46, assembled by an explicit script pipeline. The published ISO is
+still VOTUSTEL Linux 1.0.1 "kit"; VOTUSTEL Linux 1.0.2 "kit" is a package-only
+patch delivered through the Updater and includes the bundled Updater 1.0.2.
+This document explains how the pieces fit together and where the line between
+real system behaviour and fictional parody sits.
 
 ## 1. Build pipeline at a glance
 
@@ -14,7 +16,7 @@ apps/, bin/, config/, branding/ ──(assemble-overlay.sh)──► build/overl
 debootstrap noble minbase ──► build/chroot/                   │
         │                                                     │
         ├─ apt-get install lists (base, desktop, hardware, live, [dev-cyber])
-        ├─ build-deb.sh ► votustel-desktop 1.0.1, votustel-updater 1.0.2; install in chroot
+        ├─ build-deb.sh ► votustel-desktop-kit 1.0.2 (asset votustel-desktop_1.0.2_all.deb, includes Updater 1.0.2); install in chroot
         ├─ cp -a build/overlay/. build/chroot/
         ├─ chroot: chroot-setup.sh (locale, dconf, Plymouth, El Torito, initramfs)
         ├─ collect vmlinuz/initrd, manifest, GRUB modules, signed EFI files
@@ -161,6 +163,7 @@ Overlay mapping (live):
 | `/usr/share/pixmaps/` | VOTUSTEL lockups replacing `ubuntu-logo-text.png`, `ubuntu-logo-text-dark.png` and `ubuntu-logo.svg` (live only). |
 | `/usr/share/votustel/start/` | Local offline VOTUSTEL start page: 5 HTML pages + `style.css`. |
 | `/usr/share/doc/votustel-desktop/` | README, LICENSE, LICENSE-ARTWORK, THIRD_PARTY_NOTICES, BRANDING-AUDIT. |
+| `/usr/share/doc/votustel-desktop-kit/` | README, copyright and licence documentation for the 1.0.2 desktop package. |
 | `/usr/share/plymouth/themes/votustel/` | Theme file + watermark + 12 animation frames (live only). |
 | `/usr/share/grub/themes/votustel/` | `theme.txt` + `background.png` (live only). |
 | `/etc/...` | `config/overlay/etc` (live only): identity, casper, dconf, GDM, autostart, Calamares, APT, GRUB defaults. |
@@ -259,9 +262,11 @@ origins) and sets `Unattended-Upgrade::DevRelease "false"`. Ubuntu APT sources
 are untouched. GNOME Software, Update Manager, Synaptic and `apt` are all
 present; no snap store is required by the image.
 
-The bundled `votustel-updater` app is separate from Ubuntu update management
-(installed as `votustel-updater 1.0.1` inside the 1.0.1 ISO and target; the
-standalone package is `votustel-updater 1.0.2`). It runs only when opened,
+The bundled `votustel-updater` app is separate from Ubuntu update management.
+The 1.0.1 ISO and target install `votustel-updater 1.0.1`. From 1.0.2 the
+Updater is inside the desktop package `votustel-desktop-kit` 1.0.2 (asset
+`votustel-desktop_1.0.2_all.deb`); the standalone package remains
+`votustel-updater 1.0.2`. It runs only when opened,
 checks the GitHub releases API, then the GitHub releases Atom feed, then the
 static update manifest on Freebuff Sites only on the **Check for updates**
 button, and installs only a verified local VOTUSTEL `.deb` through `pkexec
@@ -383,29 +388,36 @@ or display server). See [TESTING.md](TESTING.md).
 
 ### VOTUSTEL Updater (bundled companion app and separate package)
 
-`votustel-updater` is a companion app for VOTUSTEL Linux. It is not part of
-the `votustel-desktop` package. `scripts/build-iso.sh` installs the updater
-into the chroot so it is present in the live session and in every
-Calamares-installed system; its desktop entry, icon and
-`/usr/bin/votustel-updater` launcher are available in the menu for every
-user, and it is in the dock favourites. It has no background service. The
-published 1.0.1 ISO carries updater 1.0.1; the standalone updater is 1.0.2.
-Its source, icon, launcher, desktop entry, AppStream metadata and
-documentation live in `updater/`; its Debian metadata is in
-`packages/votustel-updater/` and `scripts/build-deb.sh --updater-only` builds
-`iso/votustel-updater_1.0.2_all.deb`.
+`votustel-updater` is a companion app for VOTUSTEL Linux. Since 1.0.2 its
+files are bundled in the desktop package `votustel-desktop-kit` 1.0.2 (asset
+`votustel-desktop_1.0.2_all.deb`); the standalone `votustel-updater` package
+remains for older systems and manual use. `scripts/build-iso.sh` installs
+`votustel-desktop-kit` into the chroot so Quick Fix and the Updater are
+present in the live session and in every Calamares-installed system; its
+desktop entry, icon and `/usr/bin/votustel-updater` launcher are available in
+the menu for every user, and it is in the dock favourites. It has no
+background service. The published 1.0.1 ISO carries updater 1.0.1; the
+standalone updater is 1.0.2. Its source, icon, launcher, desktop entry,
+AppStream metadata and documentation live in `updater/`; the desktop package
+metadata is in `packages/votustel-desktop/` with the kit copyright in
+`packages/votustel-desktop-kit/`, and `scripts/build-deb.sh --updater-only`
+builds `iso/votustel-updater_1.0.2_all.deb`.
 
 - `updater/votustel_updater/core.py` is stdlib-only. It reads the installed
-  VOTUSTEL version from the `votustel-desktop` dpkg package when present, or
-  from `/usr/lib/votustel/apps/votustel_core/identity.py` (or the source
-  checkout's identity module). There is no hardcoded version fallback.
+  VOTUSTEL version from the `votustel-desktop-kit` dpkg package, then the
+  older `votustel-desktop` dpkg package, or from
+  `/usr/lib/votustel/apps/votustel_core/identity.py` (or the source checkout's
+  identity module). There is no hardcoded version fallback.
 - `check_for_update` tries sources in order: (1) the GitHub releases API at
   `https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30`;
   (2) the repository releases Atom feed at
   `https://github.com/DDRX7GR/votustel-linux/releases.atom`, outside the API
-  rate limit; (3) the static JSON manifest at
-  `https://votustel-updater-manifest-syg93f.freebuff.site/manifest.json` (with
-  the live preview URL as a second manifest address), hosted outside GitHub.
+  rate limit; (3) the static JSON manifest hosted outside GitHub, at
+  `https://votustel-updater-manifest-syg93f.freebuff.site/manifest.json` with
+  the live preview URL
+  `https://votustel-updater-manifest-syg93f-preview.freebuff.site/manifest.json`
+  as the second manifest address (the preview environment is the currently
+  published one; production is unpublished pending approval).
   `VOTUSTEL_UPDATER_RELEASES_URL`, `VOTUSTEL_UPDATER_ATOM_URL` and
   `VOTUSTEL_UPDATER_MANIFEST_URL` are test-only overrides for local mocked
   responses. The Atom feed and manifest are used only when the earlier source
@@ -431,13 +443,17 @@ documentation live in `updater/`; its Debian metadata is in
   checks its SHA-256 with `hmac.compare_digest`. A mismatch deletes the file,
   reports the mismatch and stops; the installer is never called.
 - A verified `.deb` is installed with only
-  `pkexec apt-get install -y --no-install-recommends --no-remove <path-to-.deb>`.
-  PolicyKit asks for the admin password only at that point. `--no-remove`
-  stops apt from removing installed packages, and only the local VOTUSTEL
-  `.deb` is passed so Ubuntu packages are left alone. The app never
-  runs `dist-upgrade` or `upgrade`, never changes APT sources or Ubuntu
-  repositories, never runs an Ubuntu package upgrade, and leaves Ubuntu
-  security updates to `unattended-upgrades` and the system updater.
+  `pkexec apt-get install -y --no-install-recommends <path-to-.deb>`.
+  PolicyKit asks for the admin password only at that point. The command does
+  not use `--no-upgrade` (it would skip the installed VOTUSTEL package itself)
+  or `--no-remove` (it would block the 1.0.1 + standalone Updater 1.0.2
+  transition, where apt must remove the old `votustel-desktop` and
+  `votustel-updater` packages through Breaks/Replaces). Only the local
+  VOTUSTEL `.deb` is passed; no Ubuntu package is named, Ubuntu packages are
+  left alone, and the app never runs `dist-upgrade` or `upgrade`, never
+  changes APT sources or Ubuntu repositories, never runs an Ubuntu package
+  upgrade, and leaves Ubuntu security updates to `unattended-upgrades` and the
+  system updater.
 - `updater/votustel_updater/app.py` is a GTK 4/libadwaita window
   (`org.votustel.Updater`) with an installed-version card, a manual
   **Check for updates** button, an update card and a links/disclaimer card.

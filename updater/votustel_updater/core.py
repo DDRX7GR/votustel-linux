@@ -62,7 +62,6 @@ ALL_SOURCES_FAILED_MESSAGE = (
     "or this network is blocking GitHub. Try again later."
 )
 
-INSTALLED_PACKAGE = "votustel-desktop"
 # 1.0.2 ships as votustel-desktop-kit so Updater 1.0.1, which runs apt-get with
 # --no-upgrade, does not skip the new package as "already installed". The
 # older package name is still checked for systems with Updater 1.0.2 installed
@@ -1140,11 +1139,14 @@ def download_update(
 def install_command(deb_path: str | Path) -> list[str]:
     """Return the PolicyKit command that installs only the local .deb.
 
-    ``--no-remove`` aborts if apt would remove any installed package. The
-    command does not use ``--no-upgrade``: apt-get skips an installed package
-    with the same name under that flag, which would block VOTUSTEL updates.
-    Only the local VOTUSTEL ``.deb`` is passed; installed Ubuntu packages are
-    left in place and no system upgrade or repository refresh is run.
+    The command does not use ``--no-upgrade``: apt-get skips an installed
+    package with the same name under that flag, which would block VOTUSTEL
+    updates. It does not use ``--no-remove`` either: an existing 1.0.1 system
+    with standalone Updater 1.0.2 must let apt remove the old
+    ``votustel-desktop`` and ``votustel-updater`` packages through
+    Breaks/Replaces when it installs ``votustel-desktop-kit``. Only the local
+    VOTUSTEL ``.deb`` is passed; no Ubuntu package is named, and no system
+    upgrade, ``dist-upgrade``, repository refresh or APT source change is run.
     """
 
     pkexec = shutil.which("pkexec") or "/usr/bin/pkexec"
@@ -1156,7 +1158,6 @@ def install_command(deb_path: str | Path) -> list[str]:
         "install",
         "-y",
         "--no-install-recommends",
-        "--no-remove",
         str(path),
     ]
 

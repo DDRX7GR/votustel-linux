@@ -886,13 +886,18 @@ def test_install_command_uses_pkexec_and_only_the_local_deb(tmp_path: Path):
     command = install_command(deb)
     assert "pkexec" in command[0]
     assert "apt-get" in command[1]
-    assert command[2:6] == ["install", "-y", "--no-install-recommends", "--no-remove"]
-    assert command[6] == str(deb.resolve())
+    assert command[2:5] == ["install", "-y", "--no-install-recommends"]
+    assert command[5] == str(deb.resolve())
     # --no-upgrade would skip the installed VOTUSTEL package itself.
     assert "--no-upgrade" not in command
+    # --no-remove would block the 1.0.1 + standalone Updater 1.0.2 transition,
+    # where apt must remove old votustel-desktop and votustel-updater packages.
+    assert "--no-remove" not in command
+    # The only package argument is the verified local VOTUSTEL .deb.
+    assert [arg for arg in command if arg.endswith(".deb")] == [str(deb.resolve())]
     assert "upgrade" not in command and "dist-upgrade" not in command
     joined = " ".join(command).lower()
-    for forbidden in ("dist-upgrade", "apt-get update", "sources.list"):
+    for forbidden in ("dist-upgrade", "apt-get update", "sources.list", "install -y " + "ubuntu"):
         assert forbidden not in joined
 
 
@@ -1033,7 +1038,8 @@ def test_updater_docs_exist():
     assert "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1" in readme
     assert "updater-v1.0.2" in readme
     assert "votustel-desktop-kit" in readme
-    assert "--no-remove" in readme
+    assert "does not use `--no-remove`" in readme
+    assert "does not use `--no-upgrade`" in readme
     assert "releases.atom" in readme
     assert "manifest" in readme
     assert "Vodafone, Optus or Telstra" in readme

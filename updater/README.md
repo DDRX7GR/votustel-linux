@@ -56,14 +56,17 @@ installs.
   that source, and installs only that `.deb`. On a checksum mismatch it stops,
   deletes the download and does not install.
 - Installs with the normal desktop PolicyKit helper:
-  `pkexec apt-get install -y --no-install-recommends --no-remove /path/to/update.deb`.
-  The admin password is requested by `pkexec` only at install time.
-  `--no-remove` stops apt if it would remove any installed package. The
+  `pkexec apt-get install -y --no-install-recommends /path/to/update.deb`.
+  The admin password is requested by `pkexec` only at install time. The
   command does not use `--no-upgrade`, because apt-get skips the VOTUSTEL
-  package itself with that flag. Only the local VOTUSTEL `.deb` is passed;
-  Ubuntu packages are left alone and no system upgrade or repository refresh
-  is run. The installed version comes from `votustel-desktop-kit`, the older
-  `votustel-desktop` package, or the identity module.
+  package itself with that flag. It does not use `--no-remove` either, because
+  a 1.0.1 system with standalone Updater 1.0.2 installed must let apt remove
+  the old `votustel-desktop` and `votustel-updater` packages through
+  Breaks/Replaces when `votustel-desktop-kit` is installed. Only the local
+  VOTUSTEL `.deb` is passed; no Ubuntu package is named, Ubuntu packages are
+  left alone and no system upgrade or repository refresh is run. The installed
+  version comes from `votustel-desktop-kit`, the older `votustel-desktop`
+  package, or the identity module.
 - Never runs `dist-upgrade` or `upgrade`, never changes Ubuntu repositories,
   and leaves Ubuntu security updates to the system updater.
 - Shows the project link, the v1.0.2 release link and this line:

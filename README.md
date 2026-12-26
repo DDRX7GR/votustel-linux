@@ -1,6 +1,6 @@
 # VOTUSTEL Linux
 
-**VOTUSTEL Linux 1.0.1 "kit"** is an Ubuntu 24.04 LTS desktop, restyled as an
+**VOTUSTEL Linux 1.0.2 "kit"** is an Ubuntu 24.04 LTS desktop, restyled as an
 Australian telco parody. It is a free, non-commercial fan project, made as a
 hobby.
 
@@ -11,25 +11,28 @@ bill.
 
 ## Download
 
-Get the ISO and packages from the [v1.0.1 release](../../releases/tag/v1.0.1):
+The VOTUSTEL Linux 1.0.2 "kit" patch release is
+[v1.0.2](../../releases/tag/v1.0.2):
 
-- `VOTUSTEL-Linux-1.0.1-amd64.iso` (about 1.6 GB)
-- `votustel-desktop_1.0.1_all.deb` — preview package for Ubuntu 24.04 (apps,
-  theme, artwork; no system identity changes)
-- `votustel-updater_1.0.1_all.deb` — manual updater app (also included in the
-  ISO live session and installed system)
-- Check the SHA-256 in the release notes before you use any file.
+- `votustel-desktop_1.0.2_all.deb` — patch package for existing 1.0.1 systems
+  (apps plus VOTUSTEL Updater 1.0.2 with backup update sources). Its dpkg
+  package name is `votustel-desktop-kit`. SHA-256
+  `d6ea43a8ab5e2376e592633ef951965c0cead66e369f9a36680867496f53c287`.
+- The standalone manual updater is on
+  [updater-v1.0.2](../../releases/tag/updater-v1.0.2):
+  `votustel-updater_1.0.2_all.deb`, SHA-256
+  `2793c8125efb117a3fb215e27970065f29e73418594110920dcf9cdd5d5b7835`.
 
-Installed 1.0? Install the updater from the
-[updater-v1.0.0 release](../../releases/tag/updater-v1.0.0), then it offers
-you 1.0.1.
+On VOTUSTEL Linux 1.0.1, open VOTUSTEL Updater, click **Check for updates**,
+then **Download and install update**. No manual updater install is needed.
+The unchanged 1.0.1 ISO and packages remain on the
+[v1.0.1 release](../../releases/tag/v1.0.1); no 1.0.2 ISO was built. Check the
+SHA-256 in the release notes before installing, and install only the VOTUSTEL
+package, never an Ubuntu package.
 
-## Try it
-
-1. Write the ISO to a USB stick (8 GB or larger).
-2. Boot the computer from the stick.
-3. The boot menu starts the live desktop. Try it from there, or start the
-   installer from the desktop icon or the dock.
+Installed 1.0.0? Install the updater from the
+[updater-v1.0.0 release](../../releases/tag/updater-v1.0.0), then use its
+update check.
 
 ## What is inside
 
@@ -37,21 +40,18 @@ you 1.0.1.
   theme, and VOTUSTEL wallpapers and icons.
 - Five VOTUSTEL apps: Network Status, Support Centre, Speed Test, Quick Fix
   and Updater. Quick Fix shows real network details and can restart
-  NetworkManager. Updater is manual and has no background service.
+  NetworkManager. Updater is manual, has no background service, verifies the
+  update `.deb` SHA-256, and tries the GitHub API, the GitHub releases feed
+  and a static manifest.
 - Terminal tools: `votustel-status`, `votustel-support`, `votustel-signal`,
   `votustel-outage`, `votustel-quick-fix`, `votustel-about` and `votustel`.
-- The installer shortcut opens Calamares. The installer entry is hidden after
-  installation.
 
 ## What is simulated
 
-The telco side is the joke. Network status, outages and support messages are
-pretend, and every simulated screen says `SIMULATED - not your real connection`.
-
-The speed test, Quick Fix network display and NetworkManager restart are real.
-The updater checks GitHub releases when you press the button.
-
-There is no phone service, no account, no fee, no ads and no data collection.
+Network status, outages and support messages are simulated and labelled as
+simulated; there is no real telco service. Speed Test, Quick Fix and the
+Updater are real tools. There is no phone service, no account, no fee, no ads
+and no data collection.
 
 ## App metadata
 
