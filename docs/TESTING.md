@@ -28,13 +28,15 @@ Package files built from the same source:
 | `votustel-updater_1.0.1_all.deb` | 35,234 | `56778b37b65f0d07477d3ef90a1e617c2d8718d844229c5926c142ccc38b4600` |
 | `votustel-dev-cyber_1.0.1_all.deb` | 2,618 | `e208387a4bfa47cb6a8fe1bf6ee16bdf707ebde0e4a69d7ff1027c7911fddcd4` |
 
-`sha256sum -c SHA256SUMS.debs` passes for all three packages.
+`sha256sum -c SHA256SUMS.debs` passes for all three packages. The standalone
+updater 1.0.2 package is listed in section 7; the 1.0.1 ISO and its assets are
+unchanged.
 
 ## 2. Test summary
 
 | Check | Result |
 | --- | --- |
-| Python test suite | **Passed** — 109 tests, including 4 metainfo/copyright tests; `appstreamcli validate --no-net --no-color --strict` passes on all 5 VOTUSTEL metainfo files |
+| Python test suite | **Passed** — 120 tests (109 at the 1.0.1 build plus 11 updater fallback tests), including 4 metainfo/copyright tests; `appstreamcli validate --no-net --no-color --strict` passes on all 5 VOTUSTEL metainfo files |
 | Full ISO build | **Passed** — debootstrap, apt, chroot setup, initramfs, `mksquashfs`, signed ESP and `xorriso` completed |
 | BIOS boot of final ISO in QEMU/KVM | **Passed** — live desktop reached at 1280x800 |
 | Live desktop branding | **Passed** — VOTUSTEL 1.0.1 "kit" identity, wallpaper, Votustel-Dark and Votustel themes, branded dock and Show Apps icon |
@@ -167,7 +169,24 @@ The installed disk was booted without the ISO. Evidence:
 - Build robustness: lazy unmount cleanup in `cleanup_mounts()`; completed an
   interrupted apt configuration and resumed with `--resume --no-render`.
 
-## 7. Known limits and untested items
+## 7. Updater 1.0.2 fallback verification
+
+The standalone updater package `votustel-updater_1.0.2_all.deb` was built with
+`scripts/build-deb.sh --no-render --updater-only` for the fallback-source
+change. The 1.0.1 ISO and its assets were not rebuilt or changed.
+
+| Check | Result |
+| --- | --- |
+| Package | `iso/votustel-updater_1.0.2_all.deb` — **39,364 bytes**, SHA-256 `c23055b6ebbb10a5c840a64cb7aa9d5cb418a299a13455dd144c80c2c8d5ef75` |
+| AppStream metainfo | `appstreamcli validate --no-net --no-color --strict` returned rc=0 (1 pedantic notice) |
+| Python test suite | **Passed** — 120 tests, including API 403, API down, bad JSON, missing feed, invalid manifest checksum, bad checksum download, up-to-date fallbacks and the calm all-sources-failed message |
+| Real GitHub API | Extracted 1.0.2 core returned `up_to_date` for installed 1.0.1, source `GitHub releases API` |
+| Real Atom fallback | API forced to HTTP 403; real `releases.atom` returned `update_available`, source `GitHub releases feed`, checksum `2a0a1a93b2eac6035548f56dfe5b9d96b2772054a2d79cfeac17ec057026d9f3` |
+| Real manifest fallback | API 403 and feed 404; real manifest returned `update_available`, source `VOTUSTEL update manifest`; downloaded `votustel-desktop_1.0.1_all.deb` from the manifest mirror: 2,331,392 bytes, SHA-256 `2a0a1a93b2eac6035548f56dfe5b9d96b2772054a2d79cfeac17ec057026d9f3` |
+| Up to date via fallback | Installed 1.0.1 with API 403 and feed 404 returned `up_to_date`, source `VOTUSTEL update manifest` |
+| All sources failed | `AllSourcesFailed` user message: `Could not check for updates. GitHub may be rate limiting requests, or this network is blocking GitHub. Try again later.` |
+
+## 8. Known limits and untested items
 
 - **Secure Boot**: the ISO carries Ubuntu's signed shim and GRUB; non-Secure-
   Boot UEFI boot was verified on the 1.0 boot chain, not re-run on 1.0.1.
@@ -179,16 +198,18 @@ The installed disk was booted without the ISO. Evidence:
 - **Optional `--with-dev-cyber` ISO** and dev-cyber install script were not
   run; the preview `.deb` files are tested locally.
 - **VirtualBox** was not tested; only QEMU/KVM with `-vga std` was used.
-- **Updater newer-version and checksum-mismatch UI** paths are covered by
-  `tests/test_updater.py` and the earlier updater package VM test; the 1.0.1
-  VMs tested the up-to-date path and the real GitHub API.
+- **Updater 1.0.2 UI**: the source label and the calm all-sources-failed
+  message are covered by `tests/test_updater.py` and by live core checks, but
+  the 1.0.2 GTK window was not opened in a VM in this cycle. The earlier
+  updater package VM test covered the up-to-date path and the real GitHub API;
+  the 1.0.1 VMs tested the bundled 1.0.1 updater.
 - **Network Status, Support Centre and Speed Test windows** were not re-opened
   in the 1.0.1 VMs; their desktop entries, icons and search results were
   checked.
 - **Checksums are integrity only**: `iso/*.sha256` and `iso/SHA256SUMS.debs`
   are not signatures.
 
-## 8. Reproducing these checks
+## 9. Reproducing these checks
 
 ```bash
 # Python test suite (no root; needs appstreamcli for the metadata test)

@@ -176,7 +176,7 @@ if [[ "$RESUME" == "1" ]]; then
     mkdir -p "$WORK"
     rm -f "$CHROOT/tmp/votustel-chroot-setup.sh" "$CHROOT/tmp/votustel-eltorito.img" \
           "$CHROOT/tmp/votustel-dev-cyber.deb" \
-          "$CHROOT/tmp/votustel-desktop_1.0.1_all.deb" "$CHROOT/tmp/votustel-updater_1.0.1_all.deb"
+          "$CHROOT/tmp/votustel-desktop_1.0.1_all.deb" "$CHROOT/tmp/votustel-updater_1.0.2_all.deb"
     # The chroot may have been left without a resolver or policy-rc.d by an interruption.
     [[ -f "$CHROOT/usr/sbin/policy-rc.d" ]] || { printf '#!/bin/sh\nexit 101\n' > "$CHROOT/usr/sbin/policy-rc.d"; chmod 0755 "$CHROOT/usr/sbin/policy-rc.d"; }
     rm -f "$CHROOT/etc/resolv.conf"
@@ -265,7 +265,7 @@ if ! bash "$ROOT/scripts/build-deb.sh" --no-render >"$LOG_DIR/build-deb.log" 2>&
     die "building the VOTUSTEL .deb packages failed (log: $LOG_DIR/build-deb.log)"
 fi
 desktop_deb="$OUTDIR/votustel-desktop_1.0.1_all.deb"
-updater_deb="$OUTDIR/votustel-updater_1.0.1_all.deb"
+updater_deb="$OUTDIR/votustel-updater_1.0.2_all.deb"
 for deb in "$desktop_deb" "$updater_deb"; do
     [[ -f "$deb" ]] || die "missing built package: $deb"
     install -m 0644 "$deb" "$CHROOT/tmp/$(basename "$deb")"
@@ -278,7 +278,7 @@ if ! chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.U
     die "installing votustel-desktop/votustel-updater into the chroot failed (log: $LOG_DIR/votustel-packages-install.log)"
 fi
 rm -f "$CHROOT/tmp/$(basename "$desktop_deb")" "$CHROOT/tmp/$(basename "$updater_deb")"
-echo "    installed votustel-desktop and votustel-updater 1.0.1 into the live/installed image"
+echo "    installed votustel-desktop 1.0.1 and votustel-updater 1.0.2 into the live/installed image"
 
 if [[ "$WITH_DEV_CYBER" == "1" ]]; then
     log "Stage 5c/8: adding the optional dev/cyber metapackage"

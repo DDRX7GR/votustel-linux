@@ -17,12 +17,22 @@ if str(UPDATER) not in sys.path:
     sys.path.insert(0, str(UPDATER))
 
 from votustel_updater.core import (  # noqa: E402
+    ALL_SOURCES_FAILED_MESSAGE,
+    DEFAULT_MANIFEST_URLS,
     DISCLAIMER_LINE,
+    ENV_ATOM_URL,
+    ENV_MANIFEST_URL,
     ENV_RELEASES_URL,
     PROJECT_URL,
     RELEASES_API_URL,
+    RELEASES_ATOM_URL,
+    SOURCE_GITHUB_API,
+    SOURCE_GITHUB_FEED,
+    SOURCE_MANIFEST,
     V1_RELEASE_URL,
+    AllSourcesFailed,
     ChecksumMismatch,
+    FetchError,
     InstalledVersion,
     ReleaseInfo,
     UpdateAsset,
@@ -32,14 +42,22 @@ from votustel_updater.core import (  # noqa: E402
     check_for_update,
     download_update,
     extract_sha256_for_asset,
+    fetch_releases_atom,
+    fetch_update_manifest,
     find_update_release,
     install_command,
     install_update,
     installed_votustel_version,
+    manifest_url,
+    manifest_urls,
+    parse_releases_atom,
+    parse_update_manifest,
     releases_api_url,
+    releases_atom_url,
     select_update_asset,
     sha256_file,
 )
+from xml.sax.saxutils import escape as xml_escape  # noqa: E402
 
 
 def _installed(version: str = "1.0.0") -> InstalledVersion:
@@ -328,6 +346,369 @@ def test_releases_url_defaults_to_github_and_accepts_test_override(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# Fallback sources: Atom feed and static manifest
+# ---------------------------------------------------------------------------
+
+
+def _notes_html(
+    version: str = "1.0.1",
+    digest: str = "d" * 64,
+    iso_digest: str = "a" * 64,
+    updater_digest: str = "c" * 64,
+) -> str:
+    return (
+        f"<p>VOTUSTEL Linux {version} — fixes.</p>\n"
+        "<h2>Assets (size and SHA-256)</h2>\n<ul>\n"
+        f"<li><p><code>VOTUSTEL-Linux-{version}-amd64.iso</code> — 1 bytes — "
+        f"SHA-256 <code>{iso_digest}</code></p></li>\n"
+        f"<li><p><code>votustel-desktop_{version}_all.deb</code> — 2 bytes — "
+        f"SHA-256 <code>{digest}</code></p></li>\n"
+        f"<li><p><code>votustel-updater_{version}_all.deb</code> — 3 bytes — "
+        f"SHA-256 <code>{updater_digest}</code></p></li>\n"
+        "</ul>\n<h2>What changed</h2>\n<ul><li>Backup update sources.</li></ul>"
+    )
+
+
+def _atom_feed(entries: list[tuple[str, str, str]]) -> bytes:
+    parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<feed xmlns="http://www.w3.org/2005/Atom">',
+    ]
+    for tag, title, body_html in entries:
+        parts.append(
+            "  <entry>\n"
+            f"    <id>tag:github.com,2008:Repository/1/{tag}</id>\n"
+            "    <link rel=\"alternate\" type=\"text/html\" "
+            f"href=\"https://github.com/DDRX7GR/votustel-linux/releases/tag/{tag}\"/>\n"
+            f"    <title>{xml_escape(title)}</title>\n"
+            f"    <content type=\"html\">{xml_escape(body_html)}</content>\n"
+            "  </entry>"
+        )
+    parts.append("</feed>")
+    return "\n".join(parts).encode("utf-8")
+
+
+def _manifest_payload(
+    version: str = "1.0.1",
+    checksum: str = "d" * 64,
+    *,
+    asset_name: str | None = None,
+    asset_url: str | None = None,
+    notes: str = "Fallback release notes.",
+) -> bytes:
+    name = asset_name or f"votustel-desktop_{version}_all.deb"
+    url = asset_url or f"https://updates.example.test/{name}"
+    return json.dumps(
+        {
+            "schema": 1,
+            "version": version,
+            "tag_name": f"v{version}",
+            "name": f"VOTUSTEL Linux {version}",
+            "asset_name": name,
+            "asset_url": url,
+            "size": 12345,
+            "sha256": checksum,
+            "release_notes": notes,
+        }
+    ).encode("utf-8")
+
+
+def _api_403(url: str) -> bytes:
+    raise FetchError("GitHub refused the release request (HTTP 403).")
+
+
+def _feed_missing(url: str) -> bytes:
+    raise FetchError("GitHub releases feed returned HTTP 404.")
+
+
+def test_check_for_update_falls_back_to_atom_feed_when_api_returns_403():
+    digest = "d" * 64
+    calls: list[str] = []
+
+    def api_fetch(url: str) -> bytes:
+        calls.append("api")
+        return _api_403(url)
+
+    def feed_fetch(url: str) -> bytes:
+        calls.append("feed")
+        return _atom_feed(
+            [
+                ("v1.0.1", "VOTUSTEL Linux 1.0.1 (kit)", _notes_html("1.0.1", digest)),
+                ("v1.0", "VOTUSTEL Linux 1.0 (No Signal)", "<p>ISO only.</p>"),
+                ("updater-v1.0.0", "VOTUSTEL Updater 1.0.0", "<p>Updater only.</p>"),
+            ]
+        )
+
+    result = check_for_update(
+        _installed("1.0.0"),
+        releases_url="https://api.example.test/releases",
+        atom_url="https://feed.example.test/releases.atom",
+        fetch=api_fetch,
+        atom_fetch=feed_fetch,
+        manifest_fetch=lambda url: pytest.fail("manifest must not be used when the feed answers"),
+    )
+    assert calls == ["api", "feed"]
+    assert result.status == "update_available"
+    assert result.source == SOURCE_GITHUB_FEED
+    assert result.message == "Version 1.0.1 is available."
+    assert result.latest is not None
+    assert result.latest.version_text == "1.0.1"
+    assert result.latest.asset.name == "votustel-desktop_1.0.1_all.deb"
+    assert result.latest.asset.url == (
+        "https://github.com/DDRX7GR/votustel-linux/releases/download/v1.0.1/"
+        "votustel-desktop_1.0.1_all.deb"
+    )
+    assert result.latest.checksum == digest
+    assert "Backup update sources." in result.latest.notes
+    assert "Assets (size and SHA-256)" in result.latest.notes
+
+
+def test_check_for_update_falls_back_when_api_returns_bad_data():
+    digest = "d" * 64
+    result = check_for_update(
+        _installed("1.0.0"),
+        fetch=lambda url: b"<html>not JSON</html>",
+        atom_fetch=lambda url: _atom_feed(
+            [("v1.0.1", "VOTUSTEL Linux 1.0.1 (kit)", _notes_html("1.0.1", digest))]
+        ),
+        manifest_fetch=lambda url: pytest.fail("manifest must not be used when the feed answers"),
+        manifest_url="https://updates.example.test/manifest.json",
+    )
+    assert result.status == "update_available"
+    assert result.source == SOURCE_GITHUB_FEED
+    assert result.latest is not None and result.latest.checksum == digest
+
+
+def test_check_for_update_falls_back_to_manifest_when_api_down_and_feed_missing():
+    digest = "e" * 64
+    calls: list[str] = []
+
+    def api_fetch(url: str) -> bytes:
+        calls.append("api")
+        raise RuntimeError("network down")
+
+    def feed_fetch(url: str) -> bytes:
+        calls.append("feed")
+        return _feed_missing(url)
+
+    def manifest_fetch(url: str) -> bytes:
+        calls.append("manifest")
+        return _manifest_payload(
+            "1.0.1", digest, notes="Manifest fallback notes."
+        )
+
+    manifest_endpoint = "https://updates.example.test/manifest.json"
+    result = check_for_update(
+        _installed("1.0.0"),
+        fetch=api_fetch,
+        atom_fetch=feed_fetch,
+        manifest_fetch=manifest_fetch,
+        manifest_url=manifest_endpoint,
+    )
+    assert calls == ["api", "feed", "manifest"]
+    assert result.status == "update_available"
+    assert result.source == SOURCE_MANIFEST
+    assert result.message == "Version 1.0.1 is available."
+    assert result.latest is not None
+    assert result.latest.version_text == "1.0.1"
+    assert result.latest.asset.name == "votustel-desktop_1.0.1_all.deb"
+    assert result.latest.asset.url == (
+        "https://updates.example.test/votustel-desktop_1.0.1_all.deb"
+    )
+    assert result.latest.checksum == digest
+    assert result.latest.notes == "Manifest fallback notes."
+
+
+def test_check_for_update_keeps_up_to_date_behaviour_with_fallbacks():
+    feed = _atom_feed(
+        [("v1.0.1", "VOTUSTEL Linux 1.0.1 (kit)", _notes_html("1.0.1"))]
+    )
+    feed_result = check_for_update(
+        _installed("1.0.1"),
+        fetch=_api_403,
+        atom_fetch=lambda url: feed,
+        manifest_fetch=lambda url: pytest.fail("manifest must not be used when the feed answers"),
+        manifest_url="https://updates.example.test/manifest.json",
+    )
+    assert feed_result.status == "up_to_date"
+    assert feed_result.message == "You are up to date"
+    assert feed_result.source == SOURCE_GITHUB_FEED
+    assert feed_result.latest is not None
+    assert feed_result.latest.version_text == "1.0.1"
+
+    manifest_result = check_for_update(
+        _installed("1.0.1"),
+        fetch=_api_403,
+        atom_fetch=_feed_missing,
+        manifest_fetch=lambda url: _manifest_payload("1.0.1"),
+        manifest_url="https://updates.example.test/manifest.json",
+    )
+    assert manifest_result.status == "up_to_date"
+    assert manifest_result.message == "You are up to date"
+    assert manifest_result.source == SOURCE_MANIFEST
+    assert manifest_result.latest is not None
+    assert manifest_result.latest.version_text == "1.0.1"
+
+
+def test_check_for_update_falls_back_when_atom_feed_lacks_a_checksum():
+    notes_without_checksum = (
+        "<p>VOTUSTEL Linux 1.0.2</p><ul><li>"
+        "<code>votustel-desktop_1.0.2_all.deb</code> — 2 bytes</li></ul>"
+    )
+    feed = _atom_feed(
+        [("v1.0.2", "VOTUSTEL Linux 1.0.2", notes_without_checksum)]
+    )
+    manifest_called: list[str] = []
+
+    def manifest_fetch(url: str) -> bytes:
+        manifest_called.append(url)
+        return _manifest_payload("1.0.1", "f" * 64)
+
+    result = check_for_update(
+        _installed("1.0.0"),
+        fetch=_api_403,
+        atom_fetch=lambda url: feed,
+        manifest_fetch=manifest_fetch,
+        manifest_url="https://updates.example.test/manifest.json",
+    )
+    assert manifest_called == ["https://updates.example.test/manifest.json"]
+    assert result.status == "update_available"
+    assert result.source == SOURCE_MANIFEST
+    assert result.latest is not None
+    assert result.latest.version_text == "1.0.1"
+    assert result.latest.checksum == "f" * 64
+
+
+def test_check_for_update_all_sources_fail_uses_one_calm_user_message():
+    with pytest.raises(AllSourcesFailed) as excinfo:
+        check_for_update(
+            _installed("1.0.0"),
+            fetch=_api_403,
+            atom_fetch=lambda url: (_ for _ in ()).throw(
+                FetchError("GitHub releases feed returned HTTP 503.")
+            ),
+            manifest_fetch=lambda url: (_ for _ in ()).throw(
+                FetchError("VOTUSTEL update manifest returned HTTP 404.")
+            ),
+            manifest_url="https://updates.example.test/manifest.json",
+        )
+    error = excinfo.value
+    assert error.user_message == ALL_SOURCES_FAILED_MESSAGE
+    assert "rate limiting" in error.user_message
+    assert "blocking GitHub" in error.user_message
+    assert "GitHub releases API" in str(error)
+    assert "GitHub releases feed" in str(error)
+    assert "VOTUSTEL update manifest" in str(error)
+    assert [name for name, _detail in error.attempts] == [
+        SOURCE_GITHUB_API,
+        SOURCE_GITHUB_FEED,
+        f"{SOURCE_MANIFEST} (https://updates.example.test/manifest.json)",
+    ]
+
+
+def test_fallback_manifest_bad_checksum_stops_before_install(tmp_path: Path):
+    payload = b"fake desktop package from the manifest fallback"
+    manifest = _manifest_payload("1.0.1", "0" * 64, notes="Bad checksum test.")
+    result = check_for_update(
+        _installed("1.0.0"),
+        fetch=_api_403,
+        atom_fetch=_feed_missing,
+        manifest_fetch=lambda url: manifest,
+        manifest_url="https://updates.example.test/manifest.json",
+    )
+    assert result.status == "update_available"
+    assert result.source == SOURCE_MANIFEST
+    assert result.latest is not None
+    assert result.latest.checksum == "0" * 64
+
+    downloads: list[str] = []
+
+    def downloader(url: str, path: Path) -> None:
+        downloads.append(url)
+        Path(path).write_bytes(payload)
+
+    with pytest.raises(ChecksumMismatch, match="not installed"):
+        download_update(result.latest, tmp_path, downloader=downloader)
+    assert downloads == [result.latest.asset.url]
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_fallback_manifest_rejects_invalid_checksum_format():
+    for bad_checksum in ("not-a-sha256", "abc123", ""):
+        manifest = _manifest_payload("1.0.1", bad_checksum)
+        with pytest.raises(AllSourcesFailed) as excinfo:
+            check_for_update(
+                _installed("1.0.0"),
+                fetch=_api_403,
+                atom_fetch=_feed_missing,
+                manifest_fetch=lambda url, data=manifest: data,
+                manifest_url="https://updates.example.test/manifest.json",
+            )
+        assert excinfo.value.user_message == ALL_SOURCES_FAILED_MESSAGE
+
+
+def test_manifest_requires_votustel_desktop_deb_and_https_asset_url():
+    with pytest.raises(FetchError, match="votustel-desktop"):
+        parse_update_manifest(
+            _manifest_payload(
+                "1.0.1",
+                asset_name="votustel-updater_1.0.1_all.deb",
+                asset_url="https://updates.example.test/votustel-updater_1.0.1_all.deb",
+            )
+        )
+    with pytest.raises(FetchError, match="votustel-desktop"):
+        parse_update_manifest(
+            _manifest_payload(
+                "1.0.1",
+                asset_name="unrelated_1.0.1_all.deb",
+                asset_url="https://updates.example.test/unrelated_1.0.1_all.deb",
+            )
+        )
+    with pytest.raises(FetchError, match="asset URL"):
+        parse_update_manifest(
+            _manifest_payload(
+                "1.0.1",
+                asset_url="http://updates.example.test/votustel-desktop_1.0.1_all.deb",
+            )
+        )
+
+
+def test_manifest_minimal_fields_and_derived_asset_name():
+    raw = json.dumps(
+        {
+            "version": "1.0.2",
+            "release_notes": "Minimal manifest notes.",
+            "asset_url": "https://updates.example.test/votustel-desktop_1.0.2_all.deb",
+            "sha256": "e" * 64,
+        }
+    ).encode("utf-8")
+    release = parse_update_manifest(raw)
+    assert release.tag_name == "v1.0.2"
+    assert release.version_text == "1.0.2"
+    assert release.asset.name == "votustel-desktop_1.0.2_all.deb"
+    assert release.asset.url == "https://updates.example.test/votustel-desktop_1.0.2_all.deb"
+    assert release.notes == "Minimal manifest notes."
+    assert release.checksum == "e" * 64
+
+
+def test_manifest_urls_default_outside_github_and_accept_overrides(monkeypatch):
+    monkeypatch.delenv(ENV_MANIFEST_URL, raising=False)
+    monkeypatch.delenv(ENV_ATOM_URL, raising=False)
+    urls = manifest_urls()
+    assert urls == DEFAULT_MANIFEST_URLS
+    assert all(url.startswith("https://") for url in urls)
+    assert all("github.com" not in url for url in urls)
+    assert "freebuff.site" in manifest_url()
+    assert releases_atom_url() == RELEASES_ATOM_URL
+    assert "github.com/DDRX7GR/votustel-linux/releases.atom" in RELEASES_ATOM_URL
+
+    monkeypatch.setenv(ENV_MANIFEST_URL, "https://manifest.example.test/manifest.json")
+    assert manifest_urls() == ("https://manifest.example.test/manifest.json",)
+    monkeypatch.setenv(ENV_ATOM_URL, "http://127.0.0.1:8765/releases.atom")
+    assert releases_atom_url() == "http://127.0.0.1:8765/releases.atom"
+
+
+# ---------------------------------------------------------------------------
 # Download, checksum verification and install
 # ---------------------------------------------------------------------------
 
@@ -458,11 +839,18 @@ def test_links_disclaimer_and_ui_source_contract():
         "Download and install update",
         "SHA-256",
         "No background service",
+        "AllSourcesFailed",
+        "ALL_SOURCES_FAILED_MESSAGE",
+        "Answer from ",
+        "result.source",
     ):
         assert text in app_source
     assert "DISCLAIMER_LINE" in app_source
     assert "PROJECT_URL" in app_source
     assert "V1_RELEASE_URL" in app_source
+    assert "Could not check for updates." in ALL_SOURCES_FAILED_MESSAGE
+    assert "rate limiting" in ALL_SOURCES_FAILED_MESSAGE
+    assert "blocking GitHub" in ALL_SOURCES_FAILED_MESSAGE
 
 
 def test_attached_icon_is_copied_unchanged_as_svg_and_png():
@@ -507,7 +895,7 @@ def test_updater_desktop_metadata_icon_and_package_control():
 
     control = (ROOT / "packages/votustel-updater/DEBIAN/control").read_text(encoding="utf-8")
     assert "Package: votustel-updater" in control
-    assert "Version: 1.0.1" in control
+    assert "Version: 1.0.2" in control
     assert "Architecture: all" in control
     for dep in ("python3", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1", "pkexec", "apt"):
         assert dep in control
@@ -525,7 +913,9 @@ def test_updater_desktop_metadata_icon_and_package_control():
     assert "from votustel_updater.app import main" in launcher.read_text(encoding="utf-8")
 
     build_script = (ROOT / "scripts/build-deb.sh").read_text(encoding="utf-8")
-    assert "votustel-updater_${VERSION}_all.deb" in build_script
+    assert "UPDATER_VERSION=\"1.0.2\"" in build_script
+    assert "votustel-updater_${UPDATER_VERSION}_all.deb" in build_script
+    assert "votustel-updater_${VERSION}_all.deb" not in build_script
     assert "--updater-only" in build_script
 
 
@@ -537,4 +927,7 @@ def test_updater_docs_exist():
     assert "no background service" in readme.lower()
     assert "https://github.com/DDRX7GR/votustel-linux" in readme
     assert "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1" in readme
+    assert "updater-v1.0.2" in readme
+    assert "releases.atom" in readme
+    assert "manifest" in readme
     assert "Vodafone, Optus or Telstra" in readme

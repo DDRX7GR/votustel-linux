@@ -4,13 +4,18 @@ The module is deliberately stdlib-only so the logic can be tested without GTK
 or a display server. The GTK window in :mod:`votustel_updater.app` is a thin
 layer over these functions.
 
-The updater checks GitHub releases only when the user asks it to. It reads the
+The updater checks update sources only when the user asks it to. It reads the
 installed VOTUSTEL version from the installed ``votustel-desktop`` package (or
 the VOTUSTEL identity module when the package database entry is absent), finds
 the latest release with a VOTUSTEL ``.deb`` asset, checks the asset's SHA-256
-against the checksum in the release notes, and installs only that local
+against the expected checksum from that source, and installs only that local
 ``.deb`` through ``pkexec`` and ``apt-get``. It never runs a system upgrade or
 changes Ubuntu repositories.
+
+Sources are tried in order: the GitHub releases API, the repository releases
+Atom feed (served by github.com, outside the API rate limit), and a static
+update manifest hosted outside GitHub. If every source fails, the UI shows one
+calm message about rate limits or a blocked network.
 """
 
 from __future__ import annotations
@@ -25,16 +30,36 @@ import shutil
 import subprocess
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
+from urllib.parse import quote, unquote, urlparse
 
 PROJECT_URL = "https://github.com/DDRX7GR/votustel-linux"
 V1_RELEASE_URL = "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1"
 RELEASES_API_URL = (
     "https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30"
 )
+RELEASES_ATOM_URL = "https://github.com/DDRX7GR/votustel-linux/releases.atom"
+# The third source is outside GitHub. The production URL is used when it is
+# published; the preview URL is live now and serves the same manifest.
+DEFAULT_MANIFEST_URLS = (
+    "https://votustel-updater-manifest-syg93f.freebuff.site/manifest.json",
+    "https://votustel-updater-manifest-syg93f-preview.freebuff.site/manifest.json",
+)
 ENV_RELEASES_URL = "VOTUSTEL_UPDATER_RELEASES_URL"
+ENV_ATOM_URL = "VOTUSTEL_UPDATER_ATOM_URL"
+ENV_MANIFEST_URL = "VOTUSTEL_UPDATER_MANIFEST_URL"
+
+SOURCE_GITHUB_API = "GitHub releases API"
+SOURCE_GITHUB_FEED = "GitHub releases feed"
+SOURCE_MANIFEST = "VOTUSTEL update manifest"
+ALL_SOURCES_FAILED_MESSAGE = (
+    "Could not check for updates. GitHub may be rate limiting requests, "
+    "or this network is blocking GitHub. Try again later."
+)
 
 INSTALLED_PACKAGE = "votustel-desktop"
 DISCLAIMER_LINE = (
@@ -42,7 +67,7 @@ DISCLAIMER_LINE = (
     "with Vodafone, Optus or Telstra"
 )
 
-USER_AGENT = "VOTUSTEL-Updater/1.0.1"
+USER_AGENT = "VOTUSTEL-Updater/1.0.2"
 DEFAULT_TIMEOUT = 20.0
 DOWNLOAD_TIMEOUT = 300.0
 INSTALL_TIMEOUT = 600.0
@@ -55,6 +80,11 @@ _ASSET_VERSION_RE = re.compile(
     r"_(?P<version>\d+(?::\d+)?(?:\.[0-9A-Za-z]+)*(?:[-+~][0-9A-Za-z.+~-]+)?)_[^_]+\.deb$",
     re.IGNORECASE,
 )
+_DEB_NAME_RE = re.compile(
+    r"(?<![A-Za-z0-9._+-])([A-Za-z0-9][A-Za-z0-9._+-]*\.deb)(?![A-Za-z0-9._+-])",
+    re.IGNORECASE,
+)
+_ATOM_NS = {"atom": "http://www.w3.org/2005/Atom"}
 
 
 class UpdateError(Exception):
@@ -70,7 +100,25 @@ class DownloadError(UpdateError):
 
 
 class FetchError(UpdateError):
-    """The GitHub releases response could not be read."""
+    """An update source could not be read."""
+
+
+class AllSourcesFailed(FetchError):
+    """Every update source failed.
+
+    ``str(error)`` keeps the per-source details for logs and tests. The UI
+    shows :data:`ALL_SOURCES_FAILED_MESSAGE`, which is calm and does not expose
+    raw HTTP errors.
+    """
+
+    def __init__(self, attempts: Sequence[tuple[str, str]]) -> None:
+        self.attempts = tuple(attempts)
+        details = "; ".join(f"{name}: {detail}" for name, detail in self.attempts)
+        super().__init__(f"{ALL_SOURCES_FAILED_MESSAGE} Details: {details}")
+
+    @property
+    def user_message(self) -> str:
+        return ALL_SOURCES_FAILED_MESSAGE
 
 
 @dataclass(frozen=True, eq=False)
@@ -184,6 +232,7 @@ class UpdateCheck:
     installed: InstalledVersion
     latest: ReleaseInfo | None
     message: str
+    source: str = ""  # name of the source that answered, shown in the UI
 
 
 @dataclass(frozen=True)
@@ -303,27 +352,77 @@ def _release_headers() -> dict[str, str]:
     }
 
 
-def default_fetch(url: str, timeout: float = DEFAULT_TIMEOUT) -> bytes:
-    request = urllib.request.Request(url, headers=_release_headers(), method="GET")
+def _fetch_bytes(url: str, *, timeout: float, label: str, accept: str) -> bytes:
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": USER_AGENT, "Accept": accept},
+        method="GET",
+    )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.read()
     except urllib.error.HTTPError as exc:
         if exc.code == 403:
+            if label == "GitHub":
+                raise FetchError(
+                    "GitHub refused the release request (HTTP 403). "
+                    "The GitHub API may be rate limited or blocked on this network."
+                ) from None
             raise FetchError(
-                "GitHub refused the release request (HTTP 403). "
-                "The GitHub API may be rate limited or blocked on this network."
+                f"{label} refused the request (HTTP 403). "
+                "It may be rate limited or blocked on this network."
             ) from None
-        raise FetchError(f"GitHub returned HTTP {exc.code}.") from None
+        raise FetchError(f"{label} returned HTTP {exc.code}.") from None
     except urllib.error.URLError as exc:
-        raise FetchError(f"Could not reach GitHub: {exc.reason}") from None
+        raise FetchError(f"Could not reach {label}: {exc.reason}") from None
     except (TimeoutError, OSError) as exc:
-        raise FetchError(f"Could not reach GitHub: {exc}") from None
+        raise FetchError(f"Could not reach {label}: {exc}") from None
+
+
+def default_fetch(url: str, timeout: float = DEFAULT_TIMEOUT) -> bytes:
+    return _fetch_bytes(
+        url,
+        timeout=timeout,
+        label="GitHub",
+        accept="application/vnd.github+json",
+    )
+
+
+def default_atom_fetch(url: str, timeout: float = DEFAULT_TIMEOUT) -> bytes:
+    return _fetch_bytes(
+        url,
+        timeout=timeout,
+        label="GitHub releases feed",
+        accept="application/atom+xml, application/xml;q=0.9, */*;q=0.8",
+    )
+
+
+def default_manifest_fetch(url: str, timeout: float = DEFAULT_TIMEOUT) -> bytes:
+    return _fetch_bytes(
+        url,
+        timeout=timeout,
+        label="VOTUSTEL update manifest",
+        accept="application/json, */*;q=0.8",
+    )
 
 
 def releases_api_url() -> str:
     override = os.environ.get(ENV_RELEASES_URL, "").strip()
     return override or RELEASES_API_URL
+
+
+def releases_atom_url() -> str:
+    override = os.environ.get(ENV_ATOM_URL, "").strip()
+    return override or RELEASES_ATOM_URL
+
+
+def manifest_urls() -> tuple[str, ...]:
+    override = os.environ.get(ENV_MANIFEST_URL, "").strip()
+    return (override,) if override else DEFAULT_MANIFEST_URLS
+
+
+def manifest_url() -> str:
+    return manifest_urls()[0]
 
 
 def fetch_releases(
@@ -347,6 +446,245 @@ def fetch_releases(
     if not isinstance(payload, list):
         raise FetchError("GitHub sent an invalid release list.")
     return [dict(item) for item in payload if isinstance(item, Mapping)]
+
+
+class _ReleaseHTMLParser(HTMLParser):
+    """Turn GitHub release-note HTML into readable plain text."""
+
+    _BLOCK_TAGS = {
+        "blockquote",
+        "div",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "li",
+        "ol",
+        "p",
+        "pre",
+        "table",
+        "tr",
+        "ul",
+    }
+    _SKIP_TAGS = {"script", "style"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._skip = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = tag.lower()
+        if tag in self._SKIP_TAGS:
+            self._skip += 1
+            return
+        if self._skip:
+            return
+        if tag == "li":
+            self.parts.append("\n- ")
+        elif tag == "br":
+            self.parts.append("\n")
+        elif tag in self._BLOCK_TAGS:
+            self.parts.append("\n")
+        elif tag in ("td", "th"):
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if tag in self._SKIP_TAGS:
+            if self._skip:
+                self._skip -= 1
+            return
+        if self._skip:
+            return
+        if tag in self._BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if not self._skip:
+            self.parts.append(data)
+
+
+def _html_to_text(value: str) -> str:
+    parser = _ReleaseHTMLParser()
+    try:
+        parser.feed(value)
+        parser.close()
+    except Exception:  # noqa: BLE001 - keep the raw notes as a last resort
+        return value.strip()
+    lines: list[str] = []
+    for raw_line in "".join(parser.parts).splitlines():
+        line = re.sub(r"[ \t]+", " ", raw_line).strip()
+        if line:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def _tag_from_release_link(link: str) -> str:
+    marker = "/releases/tag/"
+    if marker in link:
+        return unquote(link.split(marker, 1)[1]).strip("/")
+    return ""
+
+
+def parse_releases_atom(raw: bytes | str) -> list[dict[str, Any]]:
+    """Parse the repository releases Atom feed into release records.
+
+    GitHub's Atom feed includes the rendered release notes. The feed is served
+    by github.com and is not subject to the API's 60 requests per hour limit.
+    """
+
+    try:
+        text = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else str(raw)
+        root = ET.fromstring(text)
+    except (UnicodeDecodeError, ET.ParseError, TypeError, ValueError):
+        raise FetchError("GitHub sent an invalid releases feed.") from None
+    entries = root.findall("atom:entry", _ATOM_NS)
+    if not entries:
+        raise FetchError("GitHub sent an empty releases feed.")
+
+    releases: list[dict[str, Any]] = []
+    for entry in entries:
+        href = ""
+        for link in entry.findall("atom:link", _ATOM_NS):
+            if link.attrib.get("rel", "alternate") == "alternate":
+                href = link.attrib.get("href", "").strip()
+                break
+        tag = _tag_from_release_link(href)
+        if not tag:
+            entry_id = (entry.findtext("atom:id", default="", namespaces=_ATOM_NS) or "").strip()
+            tag = entry_id.rsplit("/", 1)[-1].strip() if entry_id else ""
+        if not tag:
+            continue
+        title = (entry.findtext("atom:title", default="", namespaces=_ATOM_NS) or "").strip()
+        content_html = entry.findtext("atom:content", default="", namespaces=_ATOM_NS) or ""
+        notes = _html_to_text(content_html) or content_html.strip()
+        asset_names: list[str] = []
+        for match in _DEB_NAME_RE.finditer(notes):
+            name = match.group(1)
+            if name not in asset_names and _asset_rank(name) is not None:
+                asset_names.append(name)
+        assets = [
+            {
+                "name": name,
+                "browser_download_url": (
+                    f"{PROJECT_URL}/releases/download/{quote(tag, safe='')}/"
+                    f"{quote(name, safe='')}"
+                ),
+            }
+            for name in asset_names
+        ]
+        html_url = href if href.startswith(("http://", "https://")) else (
+            f"{PROJECT_URL}/releases/tag/{quote(tag, safe='')}"
+        )
+        releases.append(
+            {
+                "tag_name": tag,
+                "name": title or tag,
+                "body": notes,
+                "html_url": html_url,
+                "draft": False,
+                "prerelease": False,
+                "assets": assets,
+            }
+        )
+    if not releases:
+        raise FetchError("GitHub releases feed has no release entries.")
+    return releases
+
+
+def fetch_releases_atom(
+    url: str | None = None, *, fetch: FetchFn | None = None
+) -> list[dict[str, Any]]:
+    target = url or releases_atom_url()
+    fetcher = fetch or default_atom_fetch
+    try:
+        raw = fetcher(target)
+    except UpdateError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - reported to the user cleanly
+        raise FetchError(f"Could not get the releases feed: {exc}") from None
+    return parse_releases_atom(raw)
+
+
+def parse_update_manifest(raw: bytes | str) -> ReleaseInfo:
+    """Parse the static JSON manifest used as the third update source."""
+
+    try:
+        text = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else str(raw)
+        payload = json.loads(text)
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
+        raise FetchError("The update manifest is not valid JSON.") from None
+    if not isinstance(payload, Mapping):
+        raise FetchError("The update manifest is not a JSON object.")
+
+    tag_name = str(payload.get("tag_name") or "").strip()
+    version_raw = str(payload.get("version") or tag_name or "").strip()
+    if not version_raw:
+        raise FetchError("The update manifest does not name a version.")
+    if not tag_name:
+        tag_name = version_raw if version_raw[:1] in ("v", "V") else f"v{version_raw}"
+    try:
+        version = Version.parse(version_raw)
+    except ValueError:
+        raise FetchError("The update manifest has an invalid version.") from None
+    version_text = version_raw[1:] if version_raw[:1] in ("v", "V") else version_raw
+
+    asset_url = str(payload.get("asset_url") or "").strip()
+    parsed_url = urlparse(asset_url)
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        raise FetchError("The update manifest has an invalid asset URL.")
+    asset_name = str(payload.get("asset_name") or "").strip()
+    if not asset_name:
+        asset_name = unquote(Path(parsed_url.path).name)
+    if _asset_rank(asset_name) != 0:
+        raise FetchError(
+            "The update manifest must name the votustel-desktop .deb package."
+        )
+
+    checksum_raw = str(payload.get("sha256") or payload.get("checksum") or "").strip()
+    if not _HEX64_RE.fullmatch(checksum_raw):
+        raise FetchError("The update manifest does not contain a valid SHA-256 checksum.")
+    checksum = checksum_raw.lower()
+
+    notes = payload.get("release_notes")
+    if notes is None:
+        notes = payload.get("notes", payload.get("body", ""))
+    notes_text = str(notes or "")
+    display_name = str(payload.get("name") or f"VOTUSTEL Linux {version_text}").strip()
+    raw_size = payload.get("size")
+    size = raw_size if isinstance(raw_size, int) and not isinstance(raw_size, bool) and raw_size >= 0 else None
+    html_url = str(
+        payload.get("html_url")
+        or f"{PROJECT_URL}/releases/tag/{quote(tag_name, safe='')}"
+    )
+    return ReleaseInfo(
+        tag_name=tag_name,
+        version=version,
+        version_text=version_text,
+        name=display_name,
+        notes=notes_text,
+        asset=UpdateAsset(name=asset_name, url=asset_url, size=size),
+        checksum=checksum,
+        html_url=html_url,
+        release_id=None,
+    )
+
+
+def fetch_update_manifest(
+    url: str | None = None, *, fetch: FetchFn | None = None
+) -> ReleaseInfo:
+    target = url or manifest_url()
+    fetcher = fetch or default_manifest_fetch
+    try:
+        raw = fetcher(target)
+    except UpdateError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - reported to the user cleanly
+        raise FetchError(f"Could not get the update manifest: {exc}") from None
+    return parse_update_manifest(raw)
 
 
 def asset_version_from_name(name: str) -> str | None:
@@ -562,15 +900,12 @@ def _newest_stable_version(releases: Sequence[Mapping[str, Any]] | None) -> Vers
     return newest
 
 
-def check_for_update(
+def _check_releases(
     installed: InstalledVersion,
+    releases: Sequence[Mapping[str, Any]] | None,
     *,
-    releases_url: str | None = None,
-    fetch: FetchFn | None = None,
+    source: str,
 ) -> UpdateCheck:
-    """Ask the GitHub releases API and compare with the installed version."""
-
-    releases = fetch_releases(releases_url, fetch=fetch)
     newest_version = _newest_stable_version(releases)
     update_release = find_update_release(releases)
 
@@ -588,6 +923,7 @@ def check_for_update(
             installed=installed,
             latest=latest,
             message="You are up to date",
+            source=source,
         )
 
     if update_release is None:
@@ -596,6 +932,7 @@ def check_for_update(
             installed=installed,
             latest=None,
             message="No VOTUSTEL update package was found in the latest releases.",
+            source=source,
         )
     if update_release.version > installed.version:
         return UpdateCheck(
@@ -603,13 +940,94 @@ def check_for_update(
             installed=installed,
             latest=update_release,
             message=f"Version {update_release.version_text} is available.",
+            source=source,
         )
     return UpdateCheck(
         status="no_update_asset",
         installed=installed,
         latest=None,
         message="No VOTUSTEL update package newer than the installed version was found.",
+        source=source,
     )
+
+
+def _check_manifest(
+    installed: InstalledVersion, release: ReleaseInfo, *, source: str
+) -> UpdateCheck:
+    if release.version <= installed.version:
+        return UpdateCheck(
+            status="up_to_date",
+            installed=installed,
+            latest=release,
+            message="You are up to date",
+            source=source,
+        )
+    return UpdateCheck(
+        status="update_available",
+        installed=installed,
+        latest=release,
+        message=f"Version {release.version_text} is available.",
+        source=source,
+    )
+
+
+def check_for_update(
+    installed: InstalledVersion,
+    *,
+    releases_url: str | None = None,
+    fetch: FetchFn | None = None,
+    atom_url: str | None = None,
+    atom_fetch: FetchFn | None = None,
+    manifest_url: str | None = None,
+    manifest_fetch: FetchFn | None = None,
+) -> UpdateCheck:
+    """Check update sources in order and compare with the installed version.
+
+    1. GitHub releases API (the existing source).
+    2. GitHub releases Atom feed (github.com, outside the API rate limit).
+    3. Static VOTUSTEL update manifest hosted outside GitHub.
+
+    A custom ``fetch`` is used for every source unless a source-specific
+    ``atom_fetch`` or ``manifest_fetch`` is supplied.
+    """
+
+    attempts: list[tuple[str, str]] = []
+
+    api_fetcher = fetch or default_fetch
+    try:
+        releases = fetch_releases(releases_url, fetch=api_fetcher)
+        return _check_releases(installed, releases, source=SOURCE_GITHUB_API)
+    except Exception as exc:  # noqa: BLE001 - keep trying the other sources
+        attempts.append((SOURCE_GITHUB_API, str(exc) or exc.__class__.__name__))
+
+    feed_fetcher = atom_fetch or fetch or default_atom_fetch
+    try:
+        atom_releases = fetch_releases_atom(atom_url, fetch=feed_fetcher)
+        result = _check_releases(installed, atom_releases, source=SOURCE_GITHUB_FEED)
+        if result.status == "update_available":
+            if result.latest is None or not result.latest.checksum:
+                raise FetchError(
+                    "GitHub releases feed did not include a SHA-256 checksum for the update package."
+                )
+            return result
+        if result.status == "up_to_date":
+            return result
+        raise FetchError("GitHub releases feed did not include a VOTUSTEL update package.")
+    except Exception as exc:  # noqa: BLE001 - keep trying the other sources
+        attempts.append((SOURCE_GITHUB_FEED, str(exc) or exc.__class__.__name__))
+
+    manifest_fetcher = manifest_fetch or fetch or default_manifest_fetch
+    targets = (manifest_url,) if manifest_url else manifest_urls()
+    for target in targets:
+        try:
+            release = fetch_update_manifest(target, fetch=manifest_fetcher)
+            return _check_manifest(installed, release, source=SOURCE_MANIFEST)
+        except Exception as exc:  # noqa: BLE001 - keep trying the other manifest URLs
+            attempts.append(
+                (f"{SOURCE_MANIFEST} ({target})", str(exc) or exc.__class__.__name__)
+            )
+
+    raise AllSourcesFailed(attempts)
 
 
 def default_download(url: str, dest_path: Path, timeout: float = DOWNLOAD_TIMEOUT) -> None:

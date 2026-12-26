@@ -14,7 +14,7 @@ apps/, bin/, config/, branding/ ──(assemble-overlay.sh)──► build/overl
 debootstrap noble minbase ──► build/chroot/                   │
         │                                                     │
         ├─ apt-get install lists (base, desktop, hardware, live, [dev-cyber])
-        ├─ build-deb.sh ► votustel-desktop/votustel-updater 1.0.1; install in chroot
+        ├─ build-deb.sh ► votustel-desktop 1.0.1, votustel-updater 1.0.2; install in chroot
         ├─ cp -a build/overlay/. build/chroot/
         ├─ chroot: chroot-setup.sh (locale, dconf, Plymouth, El Torito, initramfs)
         ├─ collect vmlinuz/initrd, manifest, GRUB modules, signed EFI files
@@ -260,12 +260,13 @@ are untouched. GNOME Software, Update Manager, Synaptic and `apt` are all
 present; no snap store is required by the image.
 
 The bundled `votustel-updater` app is separate from Ubuntu update management
-(installed as its own package, `votustel-updater 1.0.1`, inside the ISO and
-target, and also published as a standalone `.deb`). It runs only when opened,
-checks GitHub releases only on the
-**Check for updates** button, and installs only a verified local VOTUSTEL
-`.deb` through `pkexec apt-get`. It does not replace or change
-`unattended-upgrades` or Ubuntu security updates.
+(installed as `votustel-updater 1.0.1` inside the 1.0.1 ISO and target; the
+standalone package is `votustel-updater 1.0.2`). It runs only when opened,
+checks the GitHub releases API, then the GitHub releases Atom feed, then the
+static update manifest on Freebuff Sites only on the **Check for updates**
+button, and installs only a verified local VOTUSTEL `.deb` through `pkexec
+apt-get`. It does not replace or change `unattended-upgrades` or Ubuntu
+security updates.
 
 ## 6. Plymouth
 
@@ -382,38 +383,50 @@ or display server). See [TESTING.md](TESTING.md).
 
 ### VOTUSTEL Updater (bundled companion app and separate package)
 
-`votustel-updater` is a companion app for VOTUSTEL Linux 1.0.1. It is not part
-of the `votustel-desktop` package, but `scripts/build-iso.sh` builds and
-installs `votustel-updater_1.0.1_all.deb` into the chroot so it is present in
-the live session and in every Calamares-installed system; its desktop entry,
-icon and `/usr/bin/votustel-updater` launcher are available in the menu for
-every user, and it is in the dock favourites. It has no background service.
+`votustel-updater` is a companion app for VOTUSTEL Linux. It is not part of
+the `votustel-desktop` package. `scripts/build-iso.sh` installs the updater
+into the chroot so it is present in the live session and in every
+Calamares-installed system; its desktop entry, icon and
+`/usr/bin/votustel-updater` launcher are available in the menu for every
+user, and it is in the dock favourites. It has no background service. The
+published 1.0.1 ISO carries updater 1.0.1; the standalone updater is 1.0.2.
 Its source, icon, launcher, desktop entry, AppStream metadata and
 documentation live in `updater/`; its Debian metadata is in
 `packages/votustel-updater/` and `scripts/build-deb.sh --updater-only` builds
-`iso/votustel-updater_1.0.1_all.deb`.
+`iso/votustel-updater_1.0.2_all.deb`.
 
 - `updater/votustel_updater/core.py` is stdlib-only. It reads the installed
   VOTUSTEL version from the `votustel-desktop` dpkg package when present, or
   from `/usr/lib/votustel/apps/votustel_core/identity.py` (or the source
   checkout's identity module). There is no hardcoded version fallback.
-- `check_for_update` asks the GitHub releases API at
-  `https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30`.
-  It skips drafts and prereleases. If the newest stable release version is
-  older than or equal to the installed version, the result is `You are up to
-  date` even when that release has no `.deb` asset (the original v1.0 release
-  ships only the ISO). For a newer update it accepts only VOTUSTEL
-  OS `.deb` assets: `votustel-desktop_<version>_all.deb` is preferred and
-  `votustel_*` / `votustel-linux_*` packages are accepted; unrelated `.deb`
-  files, the updater-only `votustel-updater` package and `votustel-dev-cyber`
-  are ignored. `VOTUSTEL_UPDATER_RELEASES_URL` is a test-only override for a
-  local mocked response.
+- `check_for_update` tries sources in order: (1) the GitHub releases API at
+  `https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30`;
+  (2) the repository releases Atom feed at
+  `https://github.com/DDRX7GR/votustel-linux/releases.atom`, outside the API
+  rate limit; (3) the static JSON manifest at
+  `https://votustel-updater-manifest-syg93f.freebuff.site/manifest.json` (with
+  the live preview URL as a second manifest address), hosted outside GitHub.
+  `VOTUSTEL_UPDATER_RELEASES_URL`, `VOTUSTEL_UPDATER_ATOM_URL` and
+  `VOTUSTEL_UPDATER_MANIFEST_URL` are test-only overrides for local mocked
+  responses. The Atom feed and manifest are used only when the earlier source
+  fails or lacks valid data.
+  If the newest stable release version is older than or equal to the installed
+  version, the result is `You are up to date` even when that release has no
+  `.deb` asset (the original v1.0 release ships only the ISO). For a newer
+  update it accepts only VOTUSTEL OS `.deb` assets: `votustel-desktop_<version>_all.deb`
+  is preferred and `votustel_*` / `votustel-linux_*` packages are accepted from
+  GitHub sources; unrelated `.deb` files, the updater-only `votustel-updater`
+  package and `votustel-dev-cyber` are ignored. The manifest must name a
+  `votustel-desktop` `.deb` and use an HTTPS asset URL.
 - If the release version equals the installed version, the window shows
   `You are up to date` and hides the update controls; it does not download or
-  install anything. If it is newer and has an eligible `.deb`, the window
-  shows the version number and release notes. The checksum is read from the
-  release notes (for example `SHA-256: <64 hex>`); if it is missing or
-  ambiguous the update is refused.
+  install anything. It also shows which source answered. If it is newer and
+  has an eligible `.deb`, the window shows the version number, the source that
+  answered and the release notes. The checksum is read from the release notes
+  for the GitHub sources, or from the manifest `sha256` field for the manifest
+  source; if it is missing or ambiguous the update is refused. If every source
+  fails, the window shows one calm message about rate limits or a blocked
+  network.
 - On user action the app downloads the `.deb` to a temporary directory and
   checks its SHA-256 with `hmac.compare_digest`. A mismatch deletes the file,
   reports the mismatch and stops; the installer is never called.
@@ -433,8 +446,8 @@ documentation live in `updater/`; its Debian metadata is in
   `org.votustel.Updater.desktop`, AppStream metainfo and the attached icon
   (`updater/votustel-updater.svg` and `.png`) in hicolor and pixmaps under
   both `org.votustel.Updater` and `votustel-updater` names. The package is
-  architecture `all`, version `1.0.1`, and appears in the applications menu
-  for every user in the live and installed systems.
+  architecture `all`, version `1.0.2` (the 1.0.1 ISO ships 1.0.1), and appears
+  in the applications menu for every user in the live and installed systems.
 
 ### Deliberate non-features
 

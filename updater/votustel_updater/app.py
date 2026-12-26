@@ -15,9 +15,11 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from .core import (  # noqa: E402
+    ALL_SOURCES_FAILED_MESSAGE,
     DISCLAIMER_LINE,
     PROJECT_URL,
     V1_RELEASE_URL,
+    AllSourcesFailed,
     ChecksumMismatch,
     InstallResult,
     InstalledVersion,
@@ -160,12 +162,15 @@ class UpdaterWindow(Adw.ApplicationWindow):
         controls.append(self._spinner)
 
         self._status_label = _label(
-            "Ready. Click Check for updates to ask GitHub for the latest VOTUSTEL update package.",
+            "Ready. Click Check for updates to check the update sources for the latest VOTUSTEL update package.",
             classes=("vt-body",),
         )
         self._status_label.set_hexpand(True)
         controls.append(self._status_label)
         card.append(controls)
+
+        self._answer_label = _label("", classes=("vt-muted",), selectable=True)
+        card.append(self._answer_label)
 
         self._error_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         _add_classes(self._error_box, "vt-banner", "vt-banner-error")
@@ -323,14 +328,17 @@ class UpdaterWindow(Adw.ApplicationWindow):
         self._hide_error()
         self._update_card.set_visible(False)
         self._pending_release = None
+        self._answer_label.set_label("")
         self._set_working(True)
-        self._status_label.set_label("Checking GitHub releases...")
+        self._status_label.set_label("Checking update sources...")
 
         installed = self._installed
 
         def worker() -> None:
             try:
                 result = check_for_update(installed)
+            except AllSourcesFailed:
+                GLib.idle_add(self._finish_check_error, ALL_SOURCES_FAILED_MESSAGE)
             except Exception as exc:  # noqa: BLE001 - shown in the window
                 GLib.idle_add(self._finish_check_error, str(exc) or exc.__class__.__name__)
             else:
@@ -342,12 +350,16 @@ class UpdaterWindow(Adw.ApplicationWindow):
 
     def _finish_check_error(self, message: str) -> bool:
         self._set_working(False)
+        self._answer_label.set_label("")
         self._status_label.set_label("The update check failed.")
         self._show_error(message)
         return False
 
     def _finish_check(self, result: UpdateCheck) -> bool:
         self._set_working(False)
+        self._answer_label.set_label(
+            f"Answer from {result.source}." if result.source else ""
+        )
         if result.status == "up_to_date":
             self._pending_release = None
             self._update_card.set_visible(False)

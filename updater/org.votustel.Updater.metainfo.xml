@@ -14,15 +14,20 @@
   <content_rating type="oars-1.1"/>
   <description>
     <p>
-      VOTUSTEL Updater shows the installed VOTUSTEL version and checks GitHub
-      releases only when the user clicks Check for updates. If a newer release
-      has a VOTUSTEL .deb asset, it shows the release notes, downloads that
-      .deb, verifies its SHA-256 against the checksum in the release notes, and
-      installs only that .deb with the normal desktop package helper.
+      VOTUSTEL Updater shows the installed VOTUSTEL version and checks update
+      sources only when the user clicks Check for updates. It tries the GitHub
+      releases API first, then the repository releases Atom feed, then a static
+      update manifest hosted outside GitHub. It shows which source answered.
+      If a newer release has a VOTUSTEL .deb asset, it shows the release notes,
+      downloads that .deb, verifies its SHA-256 against the trusted checksum
+      from that source, and installs only that .deb with the normal desktop
+      package helper.
     </p>
     <p>
-      It has no background service and does not check or install automatically.
-      It does not upgrade Ubuntu packages or change Ubuntu repositories.
+      If every source fails, it shows one calm message about rate limits or a
+      blocked network. It has no background service and does not check or
+      install automatically. It does not upgrade Ubuntu packages or change
+      Ubuntu repositories.
     </p>
   </description>
   <launchable type="desktop-id">org.votustel.Updater.desktop</launchable>
@@ -33,6 +38,6 @@
     <binary>votustel-updater</binary>
   </provides>
   <releases>
-    <release version="1.0.1" date="2026-12-26"/>
+    <release version="1.0.2" date="2026-12-26"/>
   </releases>
 </component>

@@ -813,7 +813,7 @@ def test_build_iso_bundles_updater_and_quickfix_and_uses_1_0_1_names() -> None:
     assert 'ISO_LABEL="VOTUSTEL 1.0.1 amd64"' in build
     assert 'scripts/build-deb.sh" --no-render' in build
     assert "votustel-desktop_1.0.1_all.deb" in build
-    assert "votustel-updater_1.0.1_all.deb" in build
+    assert "votustel-updater_1.0.2_all.deb" in build
     assert "apt-get install -y --no-install-recommends" in build
     assert "org.votustel.QuickFix.desktop" in build
     assert "org.votustel.Updater.desktop" in build
@@ -822,7 +822,7 @@ def test_build_iso_bundles_updater_and_quickfix_and_uses_1_0_1_names() -> None:
     assert 'VOTUSTEL Linux 1.0.1 "kit"' in build
 
     updater = _control_fields(ROOT / "packages/votustel-updater/DEBIAN/control")
-    assert updater["Version"] == "1.0.1"
+    assert updater["Version"] == "1.0.2"
     assert "Vodafone, Optus or Telstra" in updater["Description"]
     dev = _control_fields(ROOT / "packages/votustel-dev-cyber/DEBIAN/control")
     assert dev["Version"] == "1.0.1"

@@ -109,7 +109,7 @@ space and free space under the repository, then executes these stages:
 | 1–2 | Assemble the live overlay into `build/overlay/` (apps, CLI, branding, themes, icons, start page, pixmaps, `/etc` files, Calamares, Plymouth, GRUB theme). |
 | 3 | `debootstrap --arch=amd64 --variant=minbase --components=main,universe noble` into `build/chroot/`. Writes `sources.list` for noble, noble-updates and noble-security, a `policy-rc.d` returning 101 (so maintainer scripts do not start services), and copies the host resolver. |
 | 4–5 | Recursively bind-mounts `/dev` and `/sys` and bind-mounts `/proc` into the chroot (the `--rbind` form also works in an unprivileged user namespace); runs `apt-get update`; installs the packages from `00-base`, `10-desktop`, `20-hardware`, `30-live-installer` (plus `90-dev-cyber` with `--with-dev-cyber`) using `--no-install-recommends`. Snap-dependent recommendations are deliberately avoided, keeping the image leaner. |
-| 5b | Runs `scripts/build-deb.sh --no-render`, then installs `votustel-desktop_1.0.1_all.deb` and `votustel-updater_1.0.1_all.deb` in the chroot with `apt-get install`. This puts Quick Fix and the updater in the live squashfs and therefore in the installed target. With `--with-dev-cyber`, stage 5c also builds and installs the `votustel-dev-cyber` metapackage. |
+| 5b | Runs `scripts/build-deb.sh --no-render`, then installs `votustel-desktop_1.0.1_all.deb` and `votustel-updater_1.0.2_all.deb` in the chroot with `apt-get install`. This puts Quick Fix and the updater in the live squashfs and therefore in the installed target. With `--with-dev-cyber`, stage 5c also builds and installs the `votustel-dev-cyber` metapackage. |
 | 6 | Copies the overlay into the chroot, runs `scripts/brand-gdm-theme.sh` on the chroot (builds `/usr/share/votustel/branding/gdm-theme.gresource` from Yaru's compiled greeter theme with the VOTUSTEL wallpaper and embeds `gdm-background.png`, then selects it as the `gdm-theme.gresource` alternative), and runs `scripts/chroot-setup.sh` inside it: locale `en_AU.UTF-8`, timezone `Australia/Sydney`, enables NetworkManager/GDM/Bluetooth/CUPS, fixes ownership of staged theme/icon/desktop files, copies Yaru-dark's `gtk.gresource` into `Votustel-Dark`, renames the Ubuntu GNOME session names to VOTUSTEL Linux (filenames and `DesktopNames` stay for compatibility), hides the upstream Calamares launcher, refreshes desktop/icon/font/MIME caches, compiles the dconf system databases, selects the VOTUSTEL Plymouth theme with `update-alternatives`, builds `/tmp/votustel-eltorito.img` with `grub-mkimage --format i386-pc-eltorito`, regenerates the initramfs for every kernel (picking up the casper hook and `/etc/casper.conf`), resets `machine-id` and random seeds, removes `policy-rc.d`, and cleans APT caches. |
 | 7 | Copies the El Torito image, hybrid MBR image, kernel/initrd, package manifest, GRUB modules, `unicode.pf2` font, GRUB theme, ISO GRUB configs, `.disk/info` and `README` into `build/iso-root/`. Unmounts the chroot bind mounts, cleans `/tmp`, `/var/tmp`, `/etc/resolv.conf`, then runs `mksquashfs` with fixed timestamps and writes `filesystem.size`. |
 | 8 | Builds `build/work/efi.img` (FAT) containing `EFI/BOOT/BOOTX64.EFI` (shim), `mmx64.efi` and `grubx64.efi` (`gcdx64.efi.signed`, the CD variant), then calls `xorriso -as mkisofs` with BIOS El Torito and the appended GPT ESP. Writes the ISO and its `.sha256`. |
@@ -159,15 +159,17 @@ script does not claim an ISO is bootable just because xorriso succeeded.
 - `iso/votustel-dev-cyber_1.0.1_all.deb` — optional metapackage whose
   `Depends` matches `packages/lists/90-dev-cyber.list` exactly (checked by the
   test suite).
-- `iso/votustel-updater_1.0.1_all.deb` — manual VOTUSTEL Updater companion
-  package (source in `updater/`). It installs the app, launcher, desktop entry,
+- `iso/votustel-updater_1.0.2_all.deb` — manual VOTUSTEL Updater companion
+  package (source in `updater/`). Version 1.0.2 adds the Atom feed and static
+  manifest fallback sources. It installs the app, launcher, desktop entry,
   AppStream metadata and icon under `/usr/share/applications`, `/usr/bin` and
-  `/usr/share/icons` for all users. `scripts/build-iso.sh` also installs this
-  package inside the ISO, live session and installed system.
+  `/usr/share/icons` for all users. `scripts/build-iso.sh` installs this
+  package inside a future ISO; the published 1.0.1 ISO still ships updater
+  1.0.1 and is unchanged.
 
 Use `scripts/build-deb.sh --no-render --updater-only` to build only the
-updater package. The 1.0.1 build builds all three packages and installs the
-desktop and updater packages in the image; full build and VM checks are in
+updater package (1.0.2). The 1.0.1 build built all three packages and installed
+the desktop and updater packages in the image; full build and VM checks are in
 [docs/TESTING.md](docs/TESTING.md).
 
 ## 4. Reproducibility notes
@@ -231,13 +233,17 @@ and `xorriso`. The final artifacts are:
 - `iso/votustel-desktop_1.0.1_all.deb` — 2,331,392 bytes
 - `iso/votustel-updater_1.0.1_all.deb` — 35,234 bytes
 - Build logs: `build/vm/101-logs.tgz`
+- Standalone updater 1.0.2 built later: `iso/votustel-updater_1.0.2_all.deb` —
+  39,364 bytes, SHA-256
+  `c23055b6ebbb10a5c840a64cb7aa9d5cb418a299a13455dd144c80c2c8d5ef75`
 
 The 1.0.1 ISO was boot-tested in QEMU/KVM (BIOS): live desktop, bundled
 Updater, Quick Fix, installer shortcut click to Calamares, a fresh erase-disk
 install to a 25 GiB virtio disk, reboot to the installed GDM/desktop, installed
 Updater/Quick Fix checks (including the administrator password prompt), and
 AppStream validation of all five installed metainfo files. The Python test
-suite passed 109 tests, including `test_metainfo.py` with
+suite passed 109 tests at the 1.0.1 build and passes 120 tests with the
+updater fallback tests, including `test_metainfo.py` with
 `appstreamcli validate --strict` on every VOTUSTEL metainfo file. See
 [docs/TESTING.md](docs/TESTING.md) for details and the untested list (Secure
 Boot enforcement, Plymouth visual, real hardware, persistent live, VirtualBox,
