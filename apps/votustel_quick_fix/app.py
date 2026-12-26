@@ -28,7 +28,6 @@ from votustel_ui import (
     set_votustel_dark,
 )
 
-from votustel_core.identity import version_line
 from votustel_core.quickfix import (
     QuickFixState,
     collect_quickfix_state,

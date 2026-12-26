@@ -114,7 +114,7 @@ def test_package_copyright_files_are_machine_readable() -> None:
 def test_appstreamcli_validate_passes_for_every_metainfo_file() -> None:
     appstreamcli = shutil.which("appstreamcli")
     if appstreamcli is None:
-        pytest.skip("appstreamcli is not installed; install the appstream package to validate metainfo")
+        pytest.fail("appstreamcli is not installed; install the appstream package to validate metainfo")
 
     for path in _metainfo_files():
         result = subprocess.run(

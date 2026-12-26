@@ -47,8 +47,9 @@ use an Ubuntu 24.04 host/container for the least surprises.
 ### No-root checks
 
 `scripts/build-iso.sh --prepare` (and `scripts/build-deb.sh`) need no root and
-no Ubuntu build tools. They only need Python 3 (with `pytest` for the tests),
-`dpkg-deb`, and optionally Node + npm for asset rendering.
+no Ubuntu build tools. They only need Python 3 (with `pytest` and `appstreamcli` from the
+`appstream` package for the tests), `dpkg-deb`, and optionally Node + npm for
+asset rendering.
 
 ### Defaults and environment variables
 

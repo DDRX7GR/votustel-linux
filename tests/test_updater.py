@@ -177,11 +177,33 @@ def test_extract_sha256_from_single_line_and_named_deb_line():
 
     iso_digest = "a" * 64
     deb_digest = "b" * 64
+    updater_digest = "c" * 64
     notes = (
         f"VOTUSTEL-Linux-1.1.0-amd64.iso\nSHA-256: {iso_digest}\n\n"
         f"votustel-desktop_1.1.0_all.deb\nSHA-256: {deb_digest}\n"
     )
     assert extract_sha256_for_asset(notes, "votustel-desktop_1.1.0_all.deb") == deb_digest
+
+    assets = (
+        ("VOTUSTEL-Linux-1.1.0-amd64.iso", iso_digest),
+        ("votustel-desktop_1.1.0_all.deb", deb_digest),
+        ("votustel-updater_1.1.0_all.deb", updater_digest),
+    )
+    adjacent_bullets = "".join(
+        f"- `{name}` — {size} bytes — SHA-256 `{sha}`\n"
+        for size, (name, sha) in enumerate(assets, start=1)
+    )
+    markdown_table = (
+        "| Asset | Bytes | SHA-256 |\n"
+        "| --- | --- | --- |\n"
+        + "".join(
+            f"| `{name}` | {size} | `{sha}` |\n"
+            for size, (name, sha) in enumerate(assets, start=1)
+        )
+    )
+    for release_notes in (adjacent_bullets, markdown_table):
+        for name, sha in assets:
+            assert extract_sha256_for_asset(release_notes, name) == sha
 
 
 def test_extract_sha256_returns_none_when_ambiguous_or_missing():

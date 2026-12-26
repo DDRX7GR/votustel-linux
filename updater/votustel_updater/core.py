@@ -434,6 +434,15 @@ def extract_sha256_for_asset(notes: str | None, asset_name: str) -> str | None:
             end += 1
         return "\n".join(lines[start:end]).lower()
 
+    # Prefer a hash on the same line as the asset filename. This keeps
+    # adjacent bullets and multi-row Markdown tables correctly paired.
+    for index, digest, line in hits:
+        if asset_lower in line.lower():
+            return digest
+    if stem and stem != asset_lower:
+        for index, digest, line in hits:
+            if stem in line.lower():
+                return digest
     for index, digest, _line in hits:
         if asset_lower in block(index):
             return digest

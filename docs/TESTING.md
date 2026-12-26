@@ -191,7 +191,8 @@ The installed disk was booted without the ISO. Evidence:
 ## 8. Reproducing these checks
 
 ```bash
-# Python test suite (no root)
+# Python test suite (no root; needs appstreamcli for the metadata test)
+sudo apt-get install appstream
 python3 -m venv .venv
 . .venv/bin/activate
 pip install pytest
