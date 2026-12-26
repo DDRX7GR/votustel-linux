@@ -1,0 +1,21 @@
+Package: votustel-updater
+Version: 1.0.0
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: VOTUSTEL Linux contributors <noreply@votustel.invalid>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, pkexec, apt
+Installed-Size: 260
+Description: manual update checker and installer for VOTUSTEL Linux
+ Small companion package for VOTUSTEL Linux. It shows the installed
+ VOTUSTEL version and checks GitHub releases only when the user clicks
+ "Check for updates". If a newer release has a VOTUSTEL .deb asset, it
+ shows the release notes, downloads that .deb, verifies its SHA-256 against
+ the checksum in the release notes, and installs only that .deb through the
+ normal desktop PolicyKit package helper.
+ .
+ It has no background service, no automatic checks and no automatic
+ installs. It does not upgrade Ubuntu packages or change Ubuntu repositories.
+ .
+ SIMULATED telco branding, free non-commercial fan project, not affiliated
+ with Vodafone, Optus or Telstra.

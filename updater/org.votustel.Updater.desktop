@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VOTUSTEL Updater
+GenericName=Update Checker
+Comment=Check GitHub releases for a VOTUSTEL update package
+Exec=/usr/bin/votustel-updater
+Icon=org.votustel.Updater
+Terminal=false
+Categories=System;Utility;
+Keywords=update;upgrade;votustel;package;
+StartupNotify=true

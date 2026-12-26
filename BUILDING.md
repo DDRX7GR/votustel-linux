@@ -146,7 +146,7 @@ script does not claim an ISO is bootable just because xorriso succeeded.
 
 ## 3. Preview `.deb` packages
 
-`scripts/build-deb.sh` builds two packages with `dpkg-deb --root-owner-group`
+`scripts/build-deb.sh` builds three packages with `dpkg-deb --root-owner-group`
 (works as an unprivileged user):
 
 - `iso/votustel-desktop_1.0.0_all.deb` — a **preview package** containing
@@ -158,10 +158,16 @@ script does not claim an ISO is bootable just because xorriso succeeded.
 - `iso/votustel-dev-cyber_1.0.0_all.deb` — optional metapackage whose
   `Depends` matches `packages/lists/90-dev-cyber.list` exactly (checked by the
   test suite).
+- `iso/votustel-updater_1.0.0_all.deb` — separate manual VOTUSTEL Updater
+  companion package (source in `updater/`). It installs the app, launcher,
+  desktop entry, AppStream metadata and icon under `/usr/share/applications`,
+  `/usr/bin` and `/usr/share/icons` for all users. It does not change the ISO
+  or the existing `votustel-desktop` package.
 
-The original cloud environment built both packages successfully. Their
-package metadata and the preview build are covered by the local Python test
-suite; they are not part of the ISO install tests.
+Use `scripts/build-deb.sh --no-render --updater-only` to build only the
+updater package. The original cloud environment built the desktop and
+dev-cyber packages successfully; the updater package is covered by its own
+build and VM checks described in [docs/TESTING.md](docs/TESTING.md).
 
 ## 4. Reproducibility notes
 

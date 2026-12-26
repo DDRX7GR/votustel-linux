@@ -166,7 +166,7 @@ def test_desktop_entries_are_valid_and_point_at_real_commands() -> None:
         "org.votustel.NetworkStatus.desktop": ("/usr/bin/votustel-network-status", "org.votustel.NetworkStatus"),
         "org.votustel.SupportCentre.desktop": ("/usr/bin/votustel-support-centre", "org.votustel.SupportCentre"),
         "org.votustel.SpeedTest.desktop": ("/usr/bin/votustel-speed-test", "org.votustel.SpeedTest"),
-        "org.votustel.Installer.desktop": ("calamares", "org.votustel.Installer"),
+        "org.votustel.Installer.desktop": ("/usr/libexec/votustel-installer", "org.votustel.Installer"),
     }
     for filename, (exec_fragment, icon) in expected.items():
         path = desktop_dir / filename
@@ -185,6 +185,32 @@ def test_desktop_entries_are_valid_and_point_at_real_commands() -> None:
             command = Path(fields["Exec"]).name
             assert (ROOT / "bin" / command).exists(), f"{filename}: Exec command bin/{command} does not exist"
             assert os.access(ROOT / "bin" / command, os.X_OK), f"bin/{command} is not executable"
+
+
+def test_installer_shortcut_exec_has_no_shell_variables_and_uses_wrapper() -> None:
+    path = ROOT / "config/applications/org.votustel.Installer.desktop"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "[Desktop Entry]"
+    fields = dict(line.split("=", 1) for line in lines[1:] if "=" in line)
+
+    exec_line = fields["Exec"]
+    assert exec_line.split() == ["/usr/bin/pkexec", "/usr/libexec/votustel-installer"]
+    assert "$" not in exec_line, "desktop Exec must not rely on $VAR expansion"
+    assert "sh -c" not in exec_line
+    assert fields["TryExec"] == "calamares"
+    assert fields["Terminal"] == "false"
+
+    wrapper = ROOT / "config/overlay/usr/libexec/votustel-installer"
+    assert wrapper.is_file(), "installer wrapper is missing from the live overlay"
+    assert wrapper.stat().st_mode & stat.S_IXUSR, "installer wrapper must be executable"
+    assert os.access(wrapper, os.X_OK)
+    wrapper_text = wrapper.read_text(encoding="utf-8")
+    assert wrapper_text.startswith("#!/bin/sh\n")
+    assert "PKEXEC_UID" in wrapper_text
+    assert "DISPLAY=" in wrapper_text and "XAUTHORITY=" in wrapper_text
+    assert "/run/user/" in wrapper_text and "gdm/Xauthority" in wrapper_text
+    assert "QT_QPA_PLATFORM=xcb" in wrapper_text
+    assert "exec calamares" in wrapper_text
 
 
 def test_icon_theme_index_inherits_yaru_and_hicolor() -> None:
@@ -561,6 +587,9 @@ def test_shell_scripts_pass_bash_syntax_check() -> None:
     for script in scripts:
         result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
         assert result.returncode == 0, f"bash -n failed for {script.name}: {result.stderr}"
+    wrapper = ROOT / "config/overlay/usr/libexec/votustel-installer"
+    result = subprocess.run(["sh", "-n", str(wrapper)], capture_output=True, text=True)
+    assert result.returncode == 0, f"sh -n failed for installer wrapper: {result.stderr}"
 
 
 def test_build_iso_prepare_runs_without_root(tmp_path: Path) -> None:
@@ -588,6 +617,7 @@ def test_package_overlay_is_safe_and_contains_apps_and_assets(tmp_path: Path) ->
 
     assert not (dest / "etc").exists(), "--package must never install /etc files"
     assert not (dest / "usr/share/applications/org.votustel.Installer.desktop").exists()
+    assert not (dest / "usr/libexec/votustel-installer").exists(), "--package must not install installer wrapper"
     for app in ("org.votustel.NetworkStatus.desktop", "org.votustel.SupportCentre.desktop",
                 "org.votustel.SpeedTest.desktop"):
         assert (dest / "usr/share/applications" / app).is_file()
@@ -666,6 +696,7 @@ def test_live_overlay_includes_live_config_theme_and_installer(tmp_path: Path) -
         "etc/calamares/modules/unpackfs.conf",
         "etc/calamares/modules/bootloader.conf",
         "usr/share/applications/org.votustel.Installer.desktop",
+        "usr/libexec/votustel-installer",
         "usr/share/plymouth/themes/votustel/votustel.plymouth",
         "usr/share/plymouth/themes/votustel/watermark.png",
         "usr/share/plymouth/themes/votustel/animation-0001.png",
@@ -714,6 +745,8 @@ def test_live_overlay_includes_live_config_theme_and_installer(tmp_path: Path) -
     for motd in ("10-help-text", "50-motd-news", "91-contract-ua-esm-status"):
         mode = (dest / "etc/update-motd.d" / motd).stat().st_mode
         assert mode & stat.S_IXUSR, f"MOTD fragment {motd} should be executable"
+    wrapper_mode = (dest / "usr/libexec/votustel-installer").stat().st_mode
+    assert wrapper_mode & stat.S_IXUSR, "live installer wrapper should be executable"
     assert (dest / "etc/skel/.local/share/epiphany/bookmarks.gvdb").read_bytes().startswith(b"GVariant")
 
     plymouth = list((dest / "usr/share/plymouth/themes/votustel").glob("animation-*.png"))

@@ -1,9 +1,11 @@
-// Allow the VOTUSTEL live session user to start Calamares through pkexec
+// Allow the VOTUSTEL live session user to start the installer through pkexec
 // without a password prompt. Ubuntu 24.04's polkitd no longer reads the .pkla
 // rule that casper's 44pk_allow_ubuntu writes, so this JS rule replaces it.
-// Calamares registers its own pkexec action id (com.github.calamares...), and
-// plain pkexec uses org.freedesktop.policykit.exec; allow both for "votustel"
-// only. The installed system's user is different and is not affected.
+// The desktop entry runs `pkexec /usr/libexec/votustel-installer`, which uses
+// the generic org.freedesktop.policykit.exec action. Calamares's own policy
+// defines com.github.calamares.calamares.pkexec.run for /usr/bin/calamares.
+// Allow both actions for "votustel" only. Other users (installed systems) fall
+// through to the normal policy and get the admin password prompt.
 polkit.addRule(function(action, subject) {
     if ((action.id == "com.github.calamares.calamares.pkexec.run" ||
          action.id == "org.freedesktop.policykit.exec") &&

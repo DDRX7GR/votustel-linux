@@ -13,7 +13,9 @@ does **not** contain an ISO.
 | `VOTUSTEL-Linux-1.0-amd64.manifest` | `sudo scripts/build-iso.sh` | `dpkg-query` package manifest from the image. |
 | `votustel-desktop_1.0.0_all.deb` | `scripts/build-deb.sh` | Preview package: apps + CLI + theme + artwork; no `/etc`, boot or GDM changes. |
 | `votustel-dev-cyber_1.0.0_all.deb` | `scripts/build-deb.sh` | Optional dev/cyber metapackage (not installed by default). |
-| `SHA256SUMS.debs` | `scripts/build-deb.sh` | SHA-256 lines for both `.deb` files. |
+| `votustel-updater_1.0.0_all.deb` | `scripts/build-deb.sh` | Separate companion package: manual VOTUSTEL Updater app. |
+| `votustel-updater_1.0.0_all.deb.sha256` | `scripts/build-deb.sh` | SHA-256 line for the updater `.deb`. |
+| `SHA256SUMS.debs` | `scripts/build-deb.sh` | SHA-256 lines for all three `.deb` files. |
 
 ## Status of this checkout
 
@@ -36,8 +38,8 @@ persistent VOTUSTEL branding. Secure Boot enforcement, real hardware,
 persistent live and VirtualBox were not verified; see
 [docs/TESTING.md](../docs/TESTING.md).
 
-The two preview `.deb` files are separate, unsigned preview packages built by
-`scripts/build-deb.sh`; they are not needed to boot or install the ISO.
+The three preview `.deb` files are separate, unsigned preview packages built
+by `scripts/build-deb.sh`; they are not needed to boot or install the ISO.
 
 Do not commit ISO or `.deb` binaries to this repository.
 
@@ -47,6 +49,7 @@ Do not commit ISO or `.deb` binaries to this repository.
 cd iso
 sha256sum -c VOTUSTEL-Linux-1.0-amd64.iso.sha256
 sha256sum -c SHA256SUMS.debs
+sha256sum -c votustel-updater_1.0.0_all.deb.sha256
 xz -t VOTUSTEL-Linux-1.0-amd64.iso            # optional: test the archive
 file VOTUSTEL-Linux-1.0-amd64.iso             # should report ISO 9660 + bootable
 ```

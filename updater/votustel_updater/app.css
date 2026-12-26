@@ -1,0 +1,118 @@
+/* VOTUSTEL Updater styling, matching the VOTUSTEL app palette. */
+
+.vt-header {
+  padding: 18px 24px 16px 24px;
+  background-color: #061426;
+  border-bottom: 1px solid #1b3a5a;
+}
+
+.vt-title {
+  font-size: 21px;
+  font-weight: 800;
+  color: #f4f8fc;
+}
+
+.vt-subtitle {
+  font-size: 13px;
+  color: #8fb0cf;
+}
+
+.vt-card {
+  background-color: #0b1f38;
+  border: 1px solid #1d3c5c;
+  border-radius: 18px;
+  padding: 20px;
+}
+
+.vt-card-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #f4f8fc;
+}
+
+.vt-heading {
+  font-size: 22px;
+  font-weight: 900;
+  color: #f4f8fc;
+}
+
+.vt-body {
+  font-size: 14px;
+  color: #c8d8e8;
+}
+
+.vt-muted {
+  font-size: 12px;
+  color: #86a3c0;
+}
+
+.vt-footer {
+  font-size: 12px;
+  color: #7f9ab7;
+}
+
+.vt-kv-key {
+  font-size: 13px;
+  font-weight: 700;
+  color: #87a7c5;
+}
+
+.vt-kv-value {
+  font-size: 16px;
+  font-weight: 800;
+  color: #edf5fc;
+}
+
+.vt-banner {
+  border-radius: 14px;
+  padding: 11px 14px;
+  border: 1px solid #38506e;
+  background-color: #10263f;
+  color: #dbe9f6;
+}
+
+.vt-banner-ok {
+  background-color: #0b2b30;
+  border-color: #1f6f72;
+  color: #c9f7ee;
+}
+
+.vt-banner-error {
+  background-color: #351b22;
+  border-color: #a3444f;
+  color: #fecaca;
+}
+
+.vt-banner-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vt-pill {
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid #1f7a7d;
+  background-color: #0d3438;
+  color: #8ff0e2;
+}
+
+.vt-notes {
+  background-color: #061324;
+  border: 1px solid #1d3c5c;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+  color: #e6f0fa;
+}
+
+.vt-link {
+  font-size: 13px;
+  color: #5eead4;
+}
+
+.vt-disclaimer {
+  font-size: 12px;
+  color: #fde7bf;
+}

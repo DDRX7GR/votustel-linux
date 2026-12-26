@@ -148,6 +148,11 @@ done
 # ---------------------------------------------------------------------------
 if [[ "$MODE" == "live" ]]; then
     cp -a "$ROOT/config/overlay/." "$DEST/"
+    # Installer launcher wrapper; keep it executable even if the checkout lost
+    # the file mode. The desktop entry runs it through pkexec.
+    install -d "$DEST/usr/libexec"
+    install -m 0755 "$ROOT/config/overlay/usr/libexec/votustel-installer" \
+        "$DEST/usr/libexec/votustel-installer"
     chmod 0755 "$DEST"/etc/update-motd.d/* 2>/dev/null || true
     # Never let a restrictive checkout umask/owner make /etc unreadable to
     # non-root services (polkitd, gdm, NetworkManager, systemd-resolved).

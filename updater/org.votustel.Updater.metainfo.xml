@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.votustel.Updater</id>
+  <name>VOTUSTEL Updater</name>
+  <summary>Manual update checker for VOTUSTEL Linux</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      VOTUSTEL Updater shows the installed VOTUSTEL version and checks GitHub
+      releases only when the user clicks Check for updates. If a newer release
+      has a VOTUSTEL .deb asset, it shows the release notes, downloads that
+      .deb, verifies its SHA-256 against the checksum in the release notes, and
+      installs only that .deb with the normal desktop package helper.
+    </p>
+    <p>
+      It has no background service and does not check or install automatically.
+      It does not upgrade Ubuntu packages or change Ubuntu repositories.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.votustel.Updater.desktop</launchable>
+  <icon type="stock">org.votustel.Updater</icon>
+  <url type="homepage">https://github.com/DDRX7GR/votustel-linux</url>
+  <url type="vcs-browser">https://github.com/DDRX7GR/votustel-linux</url>
+  <provides>
+    <binary>votustel-updater</binary>
+  </provides>
+  <releases>
+    <release version="1.0.0" date="2026-12-26"/>
+  </releases>
+</component>

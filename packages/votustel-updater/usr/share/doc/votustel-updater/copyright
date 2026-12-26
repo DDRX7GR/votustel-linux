@@ -1,0 +1,30 @@
+VOTUSTEL Updater - copyright and licence notice
+================================================
+
+Upstream: VOTUSTEL Linux
+Source: https://github.com/DDRX7GR/votustel-linux
+
+Original VOTUSTEL Updater code and documentation
+------------------------------------------------
+Copyright (c) 2026 VOTUSTEL Linux contributors
+Licence: MIT (full text in /usr/share/doc/votustel-updater/LICENSE)
+
+Original VOTUSTEL Updater icon
+------------------------------
+Files: updater/votustel-updater.svg, updater/votustel-updater.png and the
+installed icon copies
+Copyright (c) 2026 VOTUSTEL Linux contributors
+Licence: Creative Commons Attribution-ShareAlike 4.0 International
+(CC BY-SA 4.0). The full licence text is in LICENSE-ARTWORK in the source
+repository.
+
+Third-party components
+----------------------
+Ubuntu, GNOME, GTK, libadwaita and Python keep their own upstream copyrights
+and licences. Installing this package does not change Ubuntu packages or
+Ubuntu repositories. See THIRD_PARTY_NOTICES.md in the source repository.
+
+Disclaimer
+----------
+SIMULATED telco branding, free non-commercial fan project, not affiliated
+with Vodafone, Optus or Telstra.

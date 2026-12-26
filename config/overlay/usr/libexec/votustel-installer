@@ -1,0 +1,107 @@
+#!/bin/sh
+# VOTUSTEL installer launcher.
+#
+# Started through pkexec by org.votustel.Installer.desktop. pkexec clears the
+# caller's display environment, so this wrapper works out the calling user's
+# X display and Xauthority file, selects Qt's X11 (xcb) backend, and starts
+# Calamares as root.
+set -eu
+
+caller_uid="${PKEXEC_UID:-$(id -u)}"
+case "$caller_uid" in
+    ''|*[!0-9]*)
+        echo "votustel-installer: invalid caller uid: $caller_uid" >&2
+        exit 1
+        ;;
+esac
+
+passwd_entry="$(getent passwd "$caller_uid" 2>/dev/null || true)"
+caller_home="$(printf '%s\n' "$passwd_entry" | cut -d: -f6)"
+runtime_dir="/run/user/$caller_uid"
+
+display_ok() {
+    case "${1:-}" in
+        :[0-9]*) ;;
+        *) return 1 ;;
+    esac
+    number="${1#:}"
+    number="${number%%.*}"
+    [ -S "/tmp/.X11-unix/X$number" ]
+}
+
+xauth_ok() {
+    [ -n "${1:-}" ] && [ -f "$1" ] && [ -s "$1" ]
+}
+
+found_display=""
+found_xauthority=""
+
+# First use the calling user's session environment. This covers Xorg sessions
+# and Wayland sessions where Xwayland is running. pkexec itself does not pass
+# DISPLAY or XAUTHORITY to this root process, so read them from the user's
+# own processes.
+for environ in /proc/[0-9]*/environ; do
+    [ -r "$environ" ] || continue
+    pid="${environ#/proc/}"
+    pid="${pid%/environ}"
+    owner="$(awk '/^Uid:/ { print $2; exit }' "/proc/$pid/status" 2>/dev/null || true)"
+    [ "$owner" = "$caller_uid" ] || continue
+    env_dump="$(tr '\0' '\n' < "$environ" 2>/dev/null || true)"
+    proc_display="$(printf '%s\n' "$env_dump" | sed -n 's/^DISPLAY=//p' | head -n 1)"
+    proc_xauth="$(printf '%s\n' "$env_dump" | sed -n 's/^XAUTHORITY=//p' | head -n 1)"
+    if [ -z "$found_xauthority" ] && xauth_ok "$proc_xauth"; then
+        found_xauthority="$proc_xauth"
+    fi
+    if [ -z "$found_display" ] && display_ok "$proc_display"; then
+        found_display="$proc_display"
+    fi
+    if [ -n "$found_display" ] && [ -n "$found_xauthority" ]; then
+        break
+    fi
+done
+
+# Fallback paths: /run/user/<uid>/gdm/Xauthority is the live Xorg session's
+# Xauthority (and GDM's X11 path); .mutter-Xwaylandauth.* is used by Xwayland
+# sessions. The home-directory paths cover older session setups.
+if [ -z "$found_xauthority" ]; then
+    for candidate in \
+        "${XAUTHORITY:-}" \
+        "$runtime_dir"/.mutter-Xwaylandauth.* \
+        "$runtime_dir/gdm/Xauthority" \
+        "$runtime_dir"/xauth_* \
+        "$caller_home/.Xauthority" \
+        "$caller_home"/.mutter-Xwaylandauth.*; do
+        if xauth_ok "$candidate"; then
+            found_xauthority="$candidate"
+            break
+        fi
+    done
+fi
+
+# Fallback display: the local X11 socket with the lowest display number.
+if [ -z "$found_display" ]; then
+    lowest=""
+    for socket in /tmp/.X11-unix/X*; do
+        [ -S "$socket" ] || continue
+        number="${socket##*/X}"
+        case "$number" in
+            ''|*[!0-9]*) continue ;;
+        esac
+        if [ -z "$lowest" ] || [ "$number" -lt "$lowest" ]; then
+            lowest="$number"
+        fi
+    done
+    if [ -n "$lowest" ]; then
+        found_display=":$lowest"
+    fi
+fi
+
+if [ -z "$found_xauthority" ] || [ -z "$found_display" ]; then
+    echo "votustel-installer: could not find the X display or Xauthority file for uid $caller_uid" >&2
+    exit 1
+fi
+
+export DISPLAY="$found_display"
+export XAUTHORITY="$found_xauthority"
+export QT_QPA_PLATFORM=xcb
+exec calamares "$@"

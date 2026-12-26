@@ -278,12 +278,15 @@ for must in usr/share/plymouth/themes/votustel/votustel.plymouth \
             etc/dconf/db/local.d/00-votustel etc/calamares/settings.conf etc/casper.conf \
             usr/share/themes/Votustel-Dark/gnome-shell/gnome-shell.css \
             usr/share/applications/org.votustel.NetworkStatus.desktop \
+            usr/libexec/votustel-installer \
             usr/bin/votustel-status usr/bin/votustel-network-status; do
     # /usr/bin/votustel-* are absolute symlinks into /usr/lib/votustel, so
     # they are valid only inside the chroot and must be checked with -L.
     [[ -e "$CHROOT/$must" || -L "$CHROOT/$must" ]] \
         || die "expected file missing from chroot after overlay copy: /$must"
 done
+[[ -x "$CHROOT/usr/libexec/votustel-installer" ]] \
+    || die "installer wrapper /usr/libexec/votustel-installer is missing or not executable"
 log "Stage 6b/8: building the VOTUSTEL GDM greeter theme resource"
 bash "$ROOT/scripts/brand-gdm-theme.sh" "$CHROOT"
 

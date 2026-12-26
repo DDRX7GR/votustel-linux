@@ -75,6 +75,13 @@ for d in /usr/share/themes/Votustel-Dark /usr/share/icons/Votustel \
     [ -e "$d" ] && chown -R root:root "$d"
 done
 
+# Keep the installer wrapper root-owned and executable; the desktop entry
+# runs it through pkexec.
+if [ -e /usr/libexec/votustel-installer ]; then
+    chown root:root /usr/libexec /usr/libexec/votustel-installer
+    chmod 0755 /usr/libexec /usr/libexec/votustel-installer
+fi
+
 # Votustel-Dark's GTK CSS imports the Yaru-dark stylesheet from Yaru's
 # gresource. Copy the gresource next to our CSS so GTK can register it when
 # the Votustel-Dark theme is selected. The Yaru resources and licence stay
