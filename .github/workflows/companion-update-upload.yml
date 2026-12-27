@@ -23,33 +23,18 @@ jobs:
             test -n "$dl"
             curl -fsSL -A 'Mozilla/5.0' "$dl" -o "$2"
           }
-          get_tmp 'https://tmpfiles.org/wuAsxWAgQ2dr/votustel-companion-1.0.1-release-nonproduction.apk' /tmp/assets/votustel-companion-1.0.1-release-nonproduction.apk
-          get_tmp 'https://tmpfiles.org/waAaxXASQe1w/votustel-companion-1.0.1-debug.apk' /tmp/assets/votustel-companion-1.0.1-debug.apk
-          get_tmp 'https://tmpfiles.org/wbAJxMAsiTo5/votustel-companion_1.0.1_all.deb' /tmp/assets/votustel-companion_1.0.1_all.deb
-          get_tmp 'https://tmpfiles.org/wwAvxFAtiA59/votustel-update-desktop.json' /tmp/assets/votustel-update-desktop.json
-          get_tmp 'https://tmpfiles.org/wiAUxxAsiCWI/votustel-update-desktop.json.sig' /tmp/assets/votustel-update-desktop.json.sig
-          get_tmp 'https://tmpfiles.org/w0AjxEA0ib7h/votustel-update-android.json' /tmp/assets/votustel-update-android.json
-          get_tmp 'https://tmpfiles.org/wAAtx2AoiVtU/votustel-update-android.json.sig' /tmp/assets/votustel-update-android.json.sig
-          cat > /tmp/assets/SHA256SUMS <<'SUMS'
-          03bcc315c2bc4e68d1a749f647867d0f6e82fbfa4f1ce0e0f909fa4486a6a32d  votustel-companion_1.0.1_all.deb
-          eca8d6c7e6f7b85456f49353e3b972eb3c4561574d8566dafa8441bdee62004c  votustel-companion-1.0.1-debug.apk
-          15e5874c0db3a08f54eeddcd9ead34375f10ab1b54726db2a0066458ea7ca284  votustel-companion-1.0.1-release-nonproduction.apk
-          1397a17e5dfd18e79fb0351f619a622ddf438b0767a7d5dad033f519c823e3c6  votustel-update-desktop.json
-          d3f9046f4c578fd872954fc4b287d4a07ff0df6bffd793b20000e829b8268187  votustel-update-desktop.json.sig
-          e62e0438a3c4b196de1df85316677833dc0595e27b1e65053a75f1c3eedb9219  votustel-update-android.json
-          97e3626b76dfc512cbb4d5e771e32da58d2b502ed7d6f910a68d20537d9ebaad  votustel-update-android.json.sig
-          SUMS
-          (cd /tmp/assets && sha256sum -c SHA256SUMS)
+          get_tmp 'https://tmpfiles.org/w2AUxJArBgJV/votustel-companion_1.0.1_all.deb' /tmp/assets/votustel-companion_1.0.1_all.deb
+          get_tmp 'https://tmpfiles.org/wXAzxOA8Bk5D/votustel-update-desktop.json' /tmp/assets/votustel-update-desktop.json
+          get_tmp 'https://tmpfiles.org/wtAbxnA0BR0n/votustel-update-desktop.json.sig' /tmp/assets/votustel-update-desktop.json.sig
+          get_tmp 'https://tmpfiles.org/w8AlxyAfBptW/sha256sums.txt' /tmp/assets/SHA256SUMS
+          printf '%s  %s\n' '7352661f11c4dc5c9de5109ce50511f6eca1d402ad049d3f9c97a3fa48188353' 'votustel-companion_1.0.1_all.deb' 'b97b6f0c854982151b65ec8f7278f106bfce35d13586784bafd5d72ffc8475ac' 'votustel-update-desktop.json' '0db267ef6b7ac5458e641c9bb297b26deb644f5dd4314823d54b476e75cbb27b' 'votustel-update-desktop.json.sig' 'db0a11ff439bff81631d293c3c4cf6dedd2cf602b0a3100fff013a14e7998a5f' 'SHA256SUMS' > /tmp/check-lines.txt
+          (cd /tmp/assets && sha256sum -c /tmp/check-lines.txt)
           upload_asset() {
             code=$(curl -sS -o /tmp/upload.json -w '%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $3" --data-binary "@$2" "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/499080025/assets?name=$1")
             echo "Upload $1: HTTP $code"
             test "$code" = "201"
           }
           upload_asset 'votustel-companion_1.0.1_all.deb' /tmp/assets/votustel-companion_1.0.1_all.deb 'application/vnd.debian.binary-package'
-          upload_asset 'votustel-companion-1.0.1-release-nonproduction.apk' /tmp/assets/votustel-companion-1.0.1-release-nonproduction.apk 'application/vnd.android.package-archive'
-          upload_asset 'votustel-companion-1.0.1-debug.apk' /tmp/assets/votustel-companion-1.0.1-debug.apk 'application/vnd.android.package-archive'
           upload_asset 'votustel-update-desktop.json' /tmp/assets/votustel-update-desktop.json 'application/json'
           upload_asset 'votustel-update-desktop.json.sig' /tmp/assets/votustel-update-desktop.json.sig 'text/plain'
-          upload_asset 'votustel-update-android.json' /tmp/assets/votustel-update-android.json 'application/json'
-          upload_asset 'votustel-update-android.json.sig' /tmp/assets/votustel-update-android.json.sig 'text/plain'
           upload_asset 'SHA256SUMS' /tmp/assets/SHA256SUMS 'text/plain'
