@@ -21,25 +21,29 @@ calm message about rate limits or a blocked network.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import runpy
 import shutil
 import subprocess
+import tempfile
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 from urllib.parse import quote, unquote, urlparse
 
 PROJECT_URL = "https://github.com/DDRX7GR/votustel-linux"
-V1_RELEASE_URL = "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.2"
+V1_RELEASE_URL = "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.1.0"
 RELEASES_API_URL = (
     "https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30"
 )
@@ -72,10 +76,20 @@ DISCLAIMER_LINE = (
     "with Vodafone, Optus or Telstra"
 )
 
-USER_AGENT = "VOTUSTEL-Updater/1.0.2"
+USER_AGENT = "VOTUSTEL-Updater/1.1.0"
 DEFAULT_TIMEOUT = 20.0
 DOWNLOAD_TIMEOUT = 300.0
 INSTALL_TIMEOUT = 600.0
+
+CONFIG_DIR_NAME = "votustel"
+UPDATER_CONFIG_FILENAME = "updater.json"
+PENDING_UPDATE_FILENAME = "pending_update.json"
+VOTUSTEL_RELEASE_FILE = "/etc/votustel-release"
+LEGACY_VOTUSTEL_RELEASE_FILE = "/etc/votustel/release"
+ROUTINE_UPDATE_INTERVAL_DAYS = 14
+ISO_AGE_REMINDER_DAYS = 180
+APT_CHECK_PATH = "/usr/lib/update-notifier/apt-check"
+RESUME_MESSAGE = "Signal restored — resuming queued update"
 
 _HEX64_RE = re.compile(r"(?<![0-9a-fA-F])([0-9a-fA-F]{64})(?![0-9a-fA-F])")
 _VERSION_RE = re.compile(
@@ -1204,3 +1218,735 @@ def install_update(
     if detail:
         message = f"{message} {detail}"
     return InstallResult(False, returncode, message)
+
+
+# ---------------------------------------------------------------------------
+# Local user config (XDG_CONFIG_HOME/votustel/updater.json)
+# ---------------------------------------------------------------------------
+
+
+def config_dir() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME")
+    root = Path(base) if base else Path(os.environ.get("HOME") or Path.home()) / ".config"
+    return root / CONFIG_DIR_NAME
+
+
+def updater_config_path() -> Path:
+    return config_dir() / UPDATER_CONFIG_FILENAME
+
+
+def pending_update_path() -> Path:
+    return config_dir() / PENDING_UPDATE_FILENAME
+
+
+def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(
+            json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def load_updater_config(path: str | Path | None = None) -> dict[str, Any]:
+    """Read updater.json; a missing or corrupt file is treated as empty."""
+
+    target = Path(path) if path is not None else updater_config_path()
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return dict(payload) if isinstance(payload, Mapping) else {}
+
+
+def save_updater_config(data: Mapping[str, Any], path: str | Path | None = None) -> None:
+    target = Path(path) if path is not None else updater_config_path()
+    _atomic_write_json(target, data)
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _parse_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        return _as_utc(datetime.fromisoformat(text))
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Pacing: routine VOTUSTEL checks at most once every 14 days
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class UpdateCheckDecision:
+    check: bool
+    reason: str
+    next_check_at: datetime | None = None
+    days_since_last_check: float | None = None
+
+
+def last_check_time(path: str | Path | None = None) -> datetime | None:
+    return _parse_timestamp(load_updater_config(path).get("last_check"))
+
+
+def record_check_time(
+    when: datetime | None = None, path: str | Path | None = None
+) -> datetime:
+    """Store the time of a completed update check in updater.json."""
+
+    moment = _as_utc(when or datetime.now(timezone.utc))
+    config = load_updater_config(path)
+    config["last_check"] = moment.isoformat(timespec="seconds")
+    save_updater_config(config, path)
+    return moment
+
+
+def decide_app_update_check(
+    *,
+    manual: bool = False,
+    now: datetime | None = None,
+    path: str | Path | None = None,
+) -> UpdateCheckDecision:
+    """Decide if a VOTUSTEL app update check should run now.
+
+    A manual click always checks immediately. A routine check runs at most
+    once every :data:`ROUTINE_UPDATE_INTERVAL_DAYS` days.
+    """
+
+    if manual:
+        return UpdateCheckDecision(True, "Manual checks always run immediately.")
+    current = _as_utc(now or datetime.now(timezone.utc))
+    last = last_check_time(path)
+    if last is None:
+        return UpdateCheckDecision(True, "No previous update check is saved.")
+    elapsed = current - last
+    next_check = last + timedelta(days=ROUTINE_UPDATE_INTERVAL_DAYS)
+    if elapsed >= timedelta(days=ROUTINE_UPDATE_INTERVAL_DAYS):
+        return UpdateCheckDecision(
+            True,
+            f"The last check was more than {ROUTINE_UPDATE_INTERVAL_DAYS} days ago.",
+            next_check_at=next_check,
+            days_since_last_check=elapsed.total_seconds() / 86400.0,
+        )
+    return UpdateCheckDecision(
+        False,
+        f"Routine VOTUSTEL checks run at most once every "
+        f"{ROUTINE_UPDATE_INTERVAL_DAYS} days. Use Check for updates to check now.",
+        next_check_at=next_check,
+        days_since_last_check=elapsed.total_seconds() / 86400.0,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Ubuntu security update alert (read-only; never installs Ubuntu packages)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SecurityUpdateStatus:
+    checked: bool
+    security_count: int = 0
+    total_count: int = 0
+    source: str = ""
+    message: str = ""
+
+    @property
+    def has_security_updates(self) -> bool:
+        return self.checked and self.security_count > 0
+
+
+def parse_apt_check_output(text: str | None) -> tuple[int, int] | None:
+    """Parse ``apt-check`` output such as ``3;12`` into (security, total)."""
+
+    for line in reversed((text or "").splitlines()):
+        match = re.search(r"(\d+)\s*[;\s]\s*(\d+)", line.strip())
+        if match is not None:
+            return int(match.group(1)), int(match.group(2))
+    return None
+
+
+def parse_apt_upgrade_output(text: str | None) -> tuple[int, int]:
+    """Parse simulated ``apt-get -s upgrade`` output into (security, total)."""
+
+    security = 0
+    total = 0
+    for line in (text or "").splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("Inst "):
+            continue
+        total += 1
+        if "security" in stripped.lower():
+            security += 1
+    return security, total
+
+
+def security_alert_message(status: SecurityUpdateStatus) -> str:
+    """Return the warning banner text, or an empty string when calm."""
+
+    if not status.checked or status.security_count <= 0:
+        return ""
+    patch_word = "patch" if status.security_count == 1 else "patches"
+    update_word = "update" if status.total_count == 1 else "updates"
+    return (
+        f"Ubuntu security updates are available: {status.security_count} critical "
+        f"security {patch_word} ({status.total_count} package {update_word} in total). "
+        "Install them with Ubuntu's own updater (Software Updater). "
+        "VOTUSTEL Updater never installs Ubuntu packages."
+    )
+
+
+def check_ubuntu_security_updates(
+    *,
+    runner: RunnerFn | None = None,
+    apt_check_path: str | Path = APT_CHECK_PATH,
+    apt_get: str | None = None,
+) -> SecurityUpdateStatus:
+    """Check for pending Ubuntu security updates without installing anything.
+
+    It first runs Ubuntu's ``apt-check`` helper (read-only). If that helper is
+    missing, it runs ``apt-get -s upgrade``, which is a simulation only. No
+    Ubuntu package is downloaded, installed or upgraded by this function.
+    """
+
+    run = runner or subprocess.run
+    try:
+        proc = run(
+            [str(apt_check_path)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except Exception:  # noqa: BLE001 - optional Ubuntu helper
+        proc = None
+    if proc is not None and int(getattr(proc, "returncode", 1)) == 0:
+        text = "\n".join(
+            str(part)
+            for part in (
+                getattr(proc, "stderr", "") or "",
+                getattr(proc, "stdout", "") or "",
+            )
+            if part
+        )
+        parsed = parse_apt_check_output(text)
+        if parsed is not None:
+            security, total = parsed
+            status = SecurityUpdateStatus(True, security, total, "apt-check")
+            return SecurityUpdateStatus(
+                True, security, total, "apt-check", security_alert_message(status)
+            )
+
+    apt = apt_get or shutil.which("apt-get") or "/usr/bin/apt-get"
+    try:
+        proc = run(
+            [apt, "-s", "upgrade"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except Exception:  # noqa: BLE001 - never break the window
+        return SecurityUpdateStatus(
+            False, message="Ubuntu security updates could not be checked on this system."
+        )
+    if int(getattr(proc, "returncode", 1)) != 0:
+        return SecurityUpdateStatus(
+            False, message="Ubuntu security updates could not be checked on this system."
+        )
+    security, total = parse_apt_upgrade_output(getattr(proc, "stdout", "") or "")
+    status = SecurityUpdateStatus(True, security, total, "apt-get -s upgrade")
+    return SecurityUpdateStatus(
+        True,
+        security,
+        total,
+        "apt-get -s upgrade",
+        security_alert_message(status),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Soft ISO age reminder (read BUILD_DATE from /etc/votustel-release)
+# ---------------------------------------------------------------------------
+
+_KEY_VALUE_RE = re.compile(
+    r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$"
+)
+
+
+def read_key_value_file(path: str | Path) -> dict[str, str]:
+    """Read simple ``KEY=VALUE`` shell-style lines into a dictionary."""
+
+    values: dict[str, str] = {}
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return values
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        match = _KEY_VALUE_RE.match(line)
+        if match is None:
+            continue
+        value = match.group(2).strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        values[match.group(1)] = value
+    return values
+
+
+def read_base_build_date(release_file: str | Path = VOTUSTEL_RELEASE_FILE) -> date | None:
+    """Return the base build date from /etc/votustel-release, if present."""
+
+    candidates = [Path(release_file)]
+    if str(release_file) == VOTUSTEL_RELEASE_FILE:
+        candidates.append(Path(LEGACY_VOTUSTEL_RELEASE_FILE))
+    for candidate in candidates:
+        raw = read_key_value_file(candidate).get("BUILD_DATE", "").strip()
+        if not raw:
+            continue
+        try:
+            return date.fromisoformat(raw)
+        except ValueError:
+            continue
+    return None
+
+
+@dataclass(frozen=True)
+class IsoAgeReminder:
+    build_date: date
+    age_days: int
+    message: str
+
+
+ISO_DISMISS_KEY = "iso_reminder_dismissed_for"
+
+
+def iso_age_reminder(
+    *,
+    today: date | None = None,
+    release_file: str | Path = VOTUSTEL_RELEASE_FILE,
+    path: str | Path | None = None,
+) -> IsoAgeReminder | None:
+    """Return a soft reminder when the base image is over 180 days old."""
+
+    build_date = read_base_build_date(release_file)
+    if build_date is None:
+        return None
+    current = today or date.today()
+    age_days = (current - build_date).days
+    if age_days <= ISO_AGE_REMINDER_DAYS:
+        return None
+    if load_updater_config(path).get(ISO_DISMISS_KEY) == build_date.isoformat():
+        return None
+    message = (
+        f"This VOTUSTEL base image was built {age_days} days ago "
+        f"({build_date.isoformat()}). Consider a newer VOTUSTEL release and install "
+        "Ubuntu security updates with Ubuntu's own updater. This reminder blocks nothing."
+    )
+    return IsoAgeReminder(build_date=build_date, age_days=age_days, message=message)
+
+
+def dismiss_iso_reminder(
+    build_date: date, path: str | Path | None = None
+) -> None:
+    """Remember that the reminder for this base build date was dismissed."""
+
+    config = load_updater_config(path)
+    config[ISO_DISMISS_KEY] = build_date.isoformat()
+    save_updater_config(config, path)
+
+
+# ---------------------------------------------------------------------------
+# Pending update queue: ~/.config/votustel/pending_update.json
+# ---------------------------------------------------------------------------
+
+
+def _valid_checksum(value: Any) -> str:
+    raw = str(value or "").strip().lower()
+    if not _HEX64_RE.fullmatch(raw):
+        raise UpdateError("The pending update does not contain a valid SHA-256 checksum.")
+    return raw
+
+
+@dataclass(frozen=True)
+class PendingUpdate:
+    version_text: str
+    tag_name: str
+    name: str
+    notes: str
+    asset_name: str
+    asset_url: str
+    checksum: str
+    asset_size: int | None = None
+    html_url: str = ""
+    release_id: int | None = None
+    source: str = ""
+    reason: str = "update_found"
+    saved_at: str = ""
+
+    def to_release(self) -> ReleaseInfo:
+        text = (self.tag_name or self.version_text).strip()
+        try:
+            version = Version.parse(text)
+        except ValueError:
+            try:
+                version = Version.parse(self.version_text)
+            except ValueError:
+                raise UpdateError("The pending update has an invalid version.") from None
+        return ReleaseInfo(
+            tag_name=self.tag_name,
+            version=version,
+            version_text=self.version_text,
+            name=self.name,
+            notes=self.notes,
+            asset=UpdateAsset(
+                name=self.asset_name, url=self.asset_url, size=self.asset_size
+            ),
+            checksum=self.checksum,
+            html_url=self.html_url,
+            release_id=self.release_id,
+        )
+
+
+def save_pending_update(
+    release: ReleaseInfo,
+    *,
+    reason: str = "update_found",
+    source: str = "",
+    path: str | Path | None = None,
+    when: datetime | None = None,
+) -> PendingUpdate:
+    """Save an update or an interrupted download to pending_update.json."""
+
+    checksum = _valid_checksum(release.checksum)
+    asset_name = Path(release.asset.name).name
+    if not asset_name.lower().endswith(".deb"):
+        raise UpdateError("Only a VOTUSTEL .deb update can be queued.")
+    saved_at = _as_utc(when or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+    pending = PendingUpdate(
+        version_text=release.version_text,
+        tag_name=release.tag_name,
+        name=release.name,
+        notes=release.notes,
+        asset_name=asset_name,
+        asset_url=release.asset.url,
+        checksum=checksum,
+        asset_size=release.asset.size,
+        html_url=release.html_url,
+        release_id=release.release_id,
+        source=source,
+        reason=reason,
+        saved_at=saved_at,
+    )
+    target = Path(path) if path is not None else pending_update_path()
+    _atomic_write_json(
+        target,
+        {
+            "version": pending.version_text,
+            "tag_name": pending.tag_name,
+            "name": pending.name,
+            "notes": pending.notes,
+            "asset_name": pending.asset_name,
+            "asset_url": pending.asset_url,
+            "asset_size": pending.asset_size,
+            "sha256": pending.checksum,
+            "html_url": pending.html_url,
+            "release_id": pending.release_id,
+            "source": pending.source,
+            "reason": pending.reason,
+            "saved_at": pending.saved_at,
+        },
+    )
+    return pending
+
+
+def load_pending_update(path: str | Path | None = None) -> PendingUpdate | None:
+    """Read pending_update.json; a missing or invalid file returns ``None``."""
+
+    target = Path(path) if path is not None else pending_update_path()
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, Mapping):
+        return None
+    version_text = str(payload.get("version") or "").strip()
+    asset_name = str(payload.get("asset_name") or "").strip()
+    asset_url = str(payload.get("asset_url") or "").strip()
+    try:
+        checksum = _valid_checksum(payload.get("sha256") or payload.get("checksum"))
+    except UpdateError:
+        return None
+    url = urlparse(asset_url)
+    if (
+        not version_text
+        or not asset_name.lower().endswith(".deb")
+        or url.scheme != "https"
+        or not url.netloc
+    ):
+        return None
+    tag_text = str(payload.get("tag_name") or "").strip()
+    try:
+        Version.parse(tag_text or version_text)
+    except ValueError:
+        return None
+    raw_size = payload.get("asset_size")
+    size = (
+        raw_size
+        if isinstance(raw_size, int) and not isinstance(raw_size, bool) and raw_size >= 0
+        else None
+    )
+    release_id = payload.get("release_id")
+    return PendingUpdate(
+        version_text=version_text,
+        tag_name=str(payload.get("tag_name") or "").strip(),
+        name=str(payload.get("name") or f"VOTUSTEL Linux {version_text}").strip(),
+        notes=str(payload.get("notes") or ""),
+        asset_name=Path(asset_name).name,
+        asset_url=asset_url,
+        checksum=checksum,
+        asset_size=size,
+        html_url=str(payload.get("html_url") or ""),
+        release_id=release_id if isinstance(release_id, int) else None,
+        source=str(payload.get("source") or ""),
+        reason=str(payload.get("reason") or "update_found"),
+        saved_at=str(payload.get("saved_at") or ""),
+    )
+
+
+def clear_pending_update(path: str | Path | None = None) -> bool:
+    target = Path(path) if path is not None else pending_update_path()
+    existed = target.is_file()
+    target.unlink(missing_ok=True)
+    return existed
+
+
+def has_pending_update(path: str | Path | None = None) -> bool:
+    return load_pending_update(path) is not None
+
+
+def discard_invalid_pending_update(path: str | Path | None = None) -> bool:
+    """Remove a pending_update.json file that cannot be read or resumed.
+
+    The login helper and the NetworkManager hook only check for the file's
+    existence, so a corrupt file must be cleared once the window opens.
+    """
+
+    target = Path(path) if path is not None else pending_update_path()
+    if not target.is_file():
+        return False
+    if load_pending_update(target) is not None:
+        return False
+    target.unlink(missing_ok=True)
+    return True
+
+
+def verify_deb_sha256(deb_path: str | Path, expected_sha256: str) -> bool:
+    """Return True only when ``deb_path`` matches the expected SHA-256."""
+
+    expected = _valid_checksum(expected_sha256)
+    path = Path(deb_path)
+    if not path.is_file():
+        raise UpdateError("The downloaded update file is missing.")
+    actual = sha256_file(path)
+    return hmac.compare_digest(actual, expected)
+
+
+def install_verified_update(
+    deb_path: str | Path,
+    expected_sha256: str,
+    *,
+    runner: RunnerFn | None = None,
+) -> InstallResult:
+    """Verify the SHA-256 of a queued .deb before installing it.
+
+    The installer is never called when the checksum does not match.
+    """
+
+    path = Path(deb_path)
+    try:
+        matches = verify_deb_sha256(path, expected_sha256)
+    except UpdateError as exc:
+        return InstallResult(False, -1, f"{exc} The update was not installed.")
+    if not matches:
+        return InstallResult(
+            False,
+            -1,
+            f"SHA-256 mismatch for {path.name}. The update was not installed.",
+        )
+    return install_update(path, runner=runner)
+
+
+@dataclass(frozen=True)
+class ResumeResult:
+    pending: PendingUpdate | None
+    deb_path: Path | None = None
+    verified: bool = False
+    message: str = ""
+    network_error: bool = False
+    checksum_mismatch: bool = False
+
+
+def resume_pending_update(
+    *,
+    downloader: DownloadFn | None = None,
+    temp_dir: str | Path | None = None,
+    path: str | Path | None = None,
+) -> ResumeResult:
+    """Resume a queued update: download, verify SHA-256, stop before install.
+
+    When the network is still down the pending file stays in place and the
+    result has ``network_error=True``. When the SHA-256 matches, the verified
+    ``.deb`` path is returned so the window can offer the Install button.
+    Nothing is installed here.
+    """
+
+    pending = load_pending_update(path)
+    if pending is None:
+        return ResumeResult(None, None, False, "")
+    try:
+        release = pending.to_release()
+    except UpdateError as exc:
+        return ResumeResult(pending, None, False, str(exc))
+    created_dir = temp_dir is None
+    destination = (
+        Path(temp_dir)
+        if temp_dir is not None
+        else Path(tempfile.mkdtemp(prefix="votustel-updater-resume-"))
+    )
+
+    def failed(
+        message: str,
+        *,
+        network_error: bool = False,
+        checksum_mismatch: bool = False,
+    ) -> ResumeResult:
+        if created_dir:
+            shutil.rmtree(destination, ignore_errors=True)
+        return ResumeResult(
+            pending, None, False, message, network_error, checksum_mismatch
+        )
+
+    try:
+        deb_path = download_update(
+            release,
+            destination,
+            downloader=downloader,
+            expected_sha256=pending.checksum,
+        )
+    except ChecksumMismatch as exc:
+        return failed(str(exc), checksum_mismatch=True)
+    except DownloadError as exc:
+        return failed(str(exc), network_error=True)
+    except UpdateError as exc:
+        return failed(str(exc))
+    try:
+        verified = verify_deb_sha256(deb_path, pending.checksum)
+    except UpdateError as exc:
+        return failed(str(exc))
+    if not verified:
+        return failed(
+            f"SHA-256 mismatch for {pending.asset_name}. The update was not installed.",
+            checksum_mismatch=True,
+        )
+    return ResumeResult(
+        pending,
+        deb_path,
+        True,
+        f"SHA-256 verified for {pending.asset_name}. Click Install update to install it.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# External peripheral answers saved in updater.json
+# ---------------------------------------------------------------------------
+
+PERIPHERAL_ANSWERS_KEY = "peripherals"
+
+
+def load_peripheral_answers(path: str | Path | None = None) -> dict[str, bool]:
+    raw = load_updater_config(path).get(PERIPHERAL_ANSWERS_KEY)
+    if not isinstance(raw, Mapping):
+        return {}
+    return {
+        str(brand): value
+        for brand, value in raw.items()
+        if isinstance(value, bool)
+    }
+
+
+def save_peripheral_answer(
+    brand: str, owns: bool, path: str | Path | None = None
+) -> dict[str, bool]:
+    """Save a Yes/No answer to "Do you own a device from [Brand]?"."""
+
+    config = load_updater_config(path)
+    answers = load_peripheral_answers(path)
+    answers[str(brand)] = bool(owns)
+    config[PERIPHERAL_ANSWERS_KEY] = answers
+    save_updater_config(config, path)
+    return answers
+
+
+# ---------------------------------------------------------------------------
+# Command-line options
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class UpdaterCliOptions:
+    force_chassis: str | None = None  # "laptop", "desktop" or None
+    resume_pending: bool = False
+
+
+def parse_cli_options(argv: Sequence[str] | None = None) -> UpdaterCliOptions:
+    """Parse the updater's command-line flags.
+
+    ``--force-laptop`` and ``--force-desktop`` override chassis detection for
+    testing. ``--resume-pending`` is used by the login and NetworkManager
+    resume helpers when a queued update exists.
+    """
+
+    parser = argparse.ArgumentParser(
+        prog="votustel-updater",
+        description="VOTUSTEL Updater: manual, SHA-256 verified VOTUSTEL updates.",
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--force-laptop",
+        dest="force_chassis",
+        action="store_const",
+        const="laptop",
+        help="Treat this computer as a laptop (Mobility Mode) for testing.",
+    )
+    group.add_argument(
+        "--force-desktop",
+        dest="force_chassis",
+        action="store_const",
+        const="desktop",
+        help="Treat this computer as a desktop (Anti-Bloat Mode) for testing.",
+    )
+    parser.add_argument(
+        "--resume-pending",
+        action="store_true",
+        help="Open the window to resume a queued update, if one is pending.",
+    )
+    namespace = parser.parse_args(list(argv) if argv is not None else None)
+    return UpdaterCliOptions(
+        force_chassis=namespace.force_chassis,
+        resume_pending=bool(namespace.resume_pending),
+    )

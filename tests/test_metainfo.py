@@ -113,6 +113,18 @@ def test_package_copyright_files_are_machine_readable() -> None:
         ) in text, f"{package}: disclaimer wording changed"
 
 
+def test_1_1_0_metainfo_releases_name_global_roaming_and_keep_older_entries() -> None:
+    for path in _metainfo_files():
+        root = ET.parse(path).getroot()
+        releases = {rel.attrib.get("version"): rel for rel in root.findall("releases/release")}
+        assert "1.1.0" in releases, f"{path.name}: missing 1.1.0 release entry"
+        text = " ".join("".join(releases["1.1.0"].itertext()).split())
+        assert 'VOTUSTEL Linux 1.1.0 "Global Roaming"' in text, (
+            f"{path.name}: 1.1.0 release entry must name Global Roaming"
+        )
+        assert "1.0.2" in releases, f"{path.name}: older 1.0.2 release entry must stay"
+
+
 def test_appstreamcli_validate_passes_for_every_metainfo_file() -> None:
     appstreamcli = shutil.which("appstreamcli")
     if appstreamcli is None:

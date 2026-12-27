@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=VOTUSTEL Update Resume
+Comment=Resume a queued VOTUSTEL update when one is pending; exits at once otherwise
+Exec=/usr/libexec/votustel-updater-resume
+Icon=org.votustel.Updater
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

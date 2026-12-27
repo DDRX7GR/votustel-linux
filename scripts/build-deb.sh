@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Build the VOTUSTEL preview .deb packages without root:
-#   iso/votustel-desktop_1.0.2_all.deb      apps + CLI + theme + artwork + Updater 1.0.2
-#   iso/votustel-dev-cyber_1.0.2_all.deb    optional development/cybersecurity metapackage
-#   iso/votustel-updater_1.0.2_all.deb      standalone Updater package (legacy/updater release)
+#   iso/votustel-desktop_1.1.0_all.deb      apps + CLI + theme + artwork + Updater 1.1.0
+#   iso/votustel-dev-cyber_1.1.0_all.deb    optional development/cybersecurity metapackage
+#   iso/votustel-updater_1.1.0_all.deb      standalone Updater package (legacy/updater release)
 #
-# The desktop asset file is named votustel-desktop_1.0.2_all.deb, but its
+# The desktop asset file is named votustel-desktop_1.1.0_all.deb, but its
 # dpkg package name is votustel-desktop-kit. Updater 1.0.1 runs apt-get with
 # --no-upgrade, which skips a package with the same name as an installed one.
-# The new name lets apt install the update in one step: it Breaks/Replaces the
-# old votustel-desktop (<= 1.0.1) and votustel-updater (<= 1.0.2) packages and
-# provides both names at 1.0.2. The standalone package remains for older
-# systems and the updater-v1.0.2 release.
+# The votustel-desktop-kit package name (introduced in 1.0.2) lets apt install the update in one
+# step: it Breaks/Replaces the old votustel-desktop (<= 1.0.2) and
+# votustel-updater (<= 1.0.2) packages and provides both names at 1.1.0. The
+# standalone package remains for older systems and the updater release.
 #
 # Usage: scripts/build-deb.sh [--no-render] [--updater-only]
 # The packages target Ubuntu 24.04 (noble) and depend on python3-gi,
@@ -18,8 +18,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.0.2"
-UPDATER_VERSION="1.0.2"
+VERSION="1.1.0"
+UPDATER_VERSION="1.1.0"
 OUT="$ROOT/iso"
 STAGE="$ROOT/build/pkg/votustel-desktop"
 UP_STAGE="$ROOT/build/pkg/votustel-updater"
@@ -43,15 +43,23 @@ mkdir -p "$OUT" "$ROOT/build/pkg"
 install_updater_tree() {
     local dest="$1"
     install -d "$dest/usr/bin" \
+               "$dest/usr/libexec" \
                "$dest/usr/lib/votustel-updater/votustel_updater" \
                "$dest/usr/share/applications" \
                "$dest/usr/share/metainfo" \
                "$dest/usr/share/icons/hicolor/scalable/apps" \
                "$dest/usr/share/icons/hicolor/512x512/apps" \
                "$dest/usr/share/pixmaps" \
+               "$dest/etc/xdg/autostart" \
+               "$dest/etc/NetworkManager/dispatcher.d" \
                "$dest/usr/share/doc/votustel-updater"
     install -m 0755 "$ROOT/updater/votustel-updater" "$dest/usr/bin/votustel-updater"
-    for module in __init__.py core.py app.py __main__.py; do
+    install -m 0755 "$ROOT/updater/votustel-updater-resume" "$dest/usr/libexec/votustel-updater-resume"
+    install -m 0644 "$ROOT/updater/votustel-updater-resume.desktop" \
+        "$dest/etc/xdg/autostart/votustel-updater-resume.desktop"
+    install -m 0755 "$ROOT/updater/90-votustel-updater-resume" \
+        "$dest/etc/NetworkManager/dispatcher.d/90-votustel-updater-resume"
+    for module in __init__.py core.py drivers.py app.py __main__.py; do
         install -m 0644 "$ROOT/updater/votustel_updater/$module" \
             "$dest/usr/lib/votustel-updater/votustel_updater/$module"
     done
@@ -131,11 +139,11 @@ if [[ "$UPDATER_ONLY" == "1" ]]; then
     cat <<'EOF'
 
 Inspect without installing (works on any Debian/Ubuntu host):
-  dpkg-deb -I iso/votustel-updater_1.0.2_all.deb
-  dpkg-deb -c iso/votustel-updater_1.0.2_all.deb | less
+  dpkg-deb -I iso/votustel-updater_1.1.0_all.deb
+  dpkg-deb -c iso/votustel-updater_1.1.0_all.deb | less
 Install on VOTUSTEL Linux 1.0.1 / Ubuntu 24.04:
-  sudo apt-get install -y ./iso/votustel-updater_1.0.2_all.deb
-On VOTUSTEL Linux 1.0.2 the Updater is already inside votustel-desktop.
+  sudo apt-get install -y ./iso/votustel-updater_1.1.0_all.deb
+On VOTUSTEL Linux 1.1.0 the Updater is already inside votustel-desktop.
 EOF
 else
     ( cd "$OUT" && sha256sum "$(basename "$desktop_deb")" "$(basename "$dev_deb")" \
@@ -146,17 +154,17 @@ else
     cat <<'EOF'
 
 Inspect without installing (works on any Debian/Ubuntu host):
-  dpkg-deb -I iso/votustel-desktop_1.0.2_all.deb
-  dpkg-deb -c iso/votustel-desktop_1.0.2_all.deb | less
+  dpkg-deb -I iso/votustel-desktop_1.1.0_all.deb
+  dpkg-deb -c iso/votustel-desktop_1.1.0_all.deb | less
 Install on Ubuntu 24.04 for a preview (does NOT change Ubuntu identity or boot):
-  sudo apt-get install -y ./iso/votustel-desktop_1.0.2_all.deb
-  The file votustel-desktop_1.0.2_all.deb contains package
+  sudo apt-get install -y ./iso/votustel-desktop_1.1.0_all.deb
+  The file votustel-desktop_1.1.0_all.deb contains package
   votustel-desktop-kit (with the VOTUSTEL Updater). It replaces the old
-  votustel-desktop (<= 1.0.1) and votustel-updater (<= 1.0.2) packages
+  votustel-desktop (<= 1.0.2) and votustel-updater (<= 1.0.2) packages
   automatically, including from Updater 1.0.1 on VOTUSTEL Linux 1.0.1.
 Optional dev/cyber tools metapackage:
-  sudo apt-get install -y ./iso/votustel-dev-cyber_1.0.2_all.deb
-Standalone Updater package (for VOTUSTEL Linux 1.0.1 systems):
-  sudo apt-get install -y ./iso/votustel-updater_1.0.2_all.deb
+  sudo apt-get install -y ./iso/votustel-dev-cyber_1.1.0_all.deb
+Standalone Updater package (for systems before the bundled Updater):
+  sudo apt-get install -y ./iso/votustel-updater_1.1.0_all.deb
 EOF
 fi

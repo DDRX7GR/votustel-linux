@@ -1,6 +1,6 @@
 {
   "name": "votustel-linux-assets",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "description": "Build-time asset renderer for VOTUSTEL Linux (not shipped in the image).",
   "license": "MIT",

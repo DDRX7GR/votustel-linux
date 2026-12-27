@@ -1,0 +1,12 @@
+#!/bin/sh
+# Resume a queued VOTUSTEL update after login or a network reconnect.
+# Exits at once when ~/.config/votustel/pending_update.json does not exist.
+# No background process is started and no memory is used while idle.
+set -eu
+
+config_home="${XDG_CONFIG_HOME:-${HOME:-/root}/.config}"
+pending="$config_home/votustel/pending_update.json"
+[ -f "$pending" ] || exit 0
+
+updater="${VOTUSTEL_UPDATER_BIN:-/usr/bin/votustel-updater}"
+exec "$updater" --resume-pending

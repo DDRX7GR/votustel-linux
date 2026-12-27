@@ -1,0 +1,5 @@
+NAME="VOTUSTEL Linux"
+VERSION="1.1.0"
+CODENAME="Global Roaming"
+BASE="Ubuntu 24.04 LTS (noble)"
+BUILD_DATE="2026-12-27"

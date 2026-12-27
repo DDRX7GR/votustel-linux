@@ -1,14 +1,14 @@
 Package: votustel-desktop-kit
-Version: 1.0.2
+Version: 1.1.0
 Section: utils
 Priority: optional
 Architecture: all
 Maintainer: VOTUSTEL Linux contributors <noreply@votustel.invalid>
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, iproute2, dconf-cli, network-manager, libnotify-bin, pkexec, apt
 Recommends: gnome-shell, yaru-theme-gnome-shell, yaru-theme-icon, fonts-ubuntu, plymouth
-Breaks: votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)
-Replaces: votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)
-Provides: votustel-desktop (= 1.0.2), votustel-updater (= 1.0.2)
+Breaks: votustel-desktop (<= 1.0.2), votustel-updater (<= 1.0.2)
+Replaces: votustel-desktop (<= 1.0.2), votustel-updater (<= 1.0.2)
+Provides: votustel-desktop (= 1.1.0), votustel-updater (= 1.1.0)
 Installed-Size: 4200
 Description: VOTUSTEL apps, Updater, command-line tools, and artwork for Ubuntu 24.04
  Preview package for the VOTUSTEL Linux parody project. It installs the
@@ -16,11 +16,26 @@ Description: VOTUSTEL apps, Updater, command-line tools, and artwork for Ubuntu 
  the votustel-* command-line utilities, original VOTUSTEL logos and wallpapers,
  a Yaru-derived GNOME Shell theme, and icon assets.
  .
+ Version 1.1.0 (Global Roaming) adds the simulated US Roaming mode (AT&TT)
+ and the simulated Point Nemo call centre easter egg. All simulated state stays labelled
+ "(Simulated)" and never changes the real network, permissions or desktop.
+ .
+ The VOTUSTEL Updater is now a smart anti-bloat updater. Routine VOTUSTEL
+ checks are paced to at most once every 14 days, and a manual Check for
+ updates click always checks now. Ubuntu security updates are checked
+ immediately on every run and shown as a warning only; the updater never
+ installs Ubuntu packages and installs only the VOTUSTEL .deb after its
+ SHA-256 check passes. A soft, dismissible ISO age reminder appears after
+ 180 days. Internal hardware and chassis are detected with zero clicks,
+ peripheral drivers are optional choices, Laptop (Mobility Mode) pre-checks
+ them with a prominent Uncheck Drivers button, and queued updates resume
+ after login or network reconnect without a background daemon.
+ .
  From version 1.0.2 the VOTUSTEL Updater is included in this package. The
  package is named votustel-desktop-kit because Updater 1.0.1 installs updates
  with apt-get --no-upgrade, which skips a package that is already installed
  under the same name. This package Breaks/Replaces the older votustel-desktop
- (<= 1.0.1) and votustel-updater (<= 1.0.2) packages, so apt installs it in one
+ (<= 1.0.2) and votustel-updater (<= 1.0.2) packages, so apt installs it in one
  step, removes the old packages and leaves the new Updater in place.
  .
  It does not replace Ubuntu identity files, the display manager, or boot

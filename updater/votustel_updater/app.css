@@ -17,6 +17,25 @@
   color: #8fb0cf;
 }
 
+.vt-toolbar {
+  padding: 10px 24px;
+  background-color: #081a30;
+  border-bottom: 1px solid #1b3a5a;
+}
+
+.vt-uncheck-button {
+  font-weight: 800;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background-color: #8a2c2c;
+  color: #fff7f7;
+  border: 1px solid #d76a6a;
+}
+
+.vt-uncheck-button:hover {
+  background-color: #a63a3a;
+}
+
 .vt-card {
   background-color: #0b1f38;
   border: 1px solid #1d3c5c;
@@ -77,6 +96,12 @@
   color: #c9f7ee;
 }
 
+.vt-banner-warning {
+  background-color: #3a2a0c;
+  border-color: #c48a1b;
+  color: #ffe9b8;
+}
+
 .vt-banner-error {
   background-color: #351b22;
   border-color: #a3444f;
@@ -115,4 +140,18 @@
 .vt-disclaimer {
   font-size: 12px;
   color: #fde7bf;
+}
+
+.vt-driver-group {
+  background-color: #061324;
+  border: 1px solid #1d3c5c;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.vt-choice-selected {
+  background-color: #1f7a7d;
+  color: #f4f8fc;
+  font-weight: 800;
+  border: 1px solid #5eead4;
 }

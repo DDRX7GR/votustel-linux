@@ -1,11 +1,17 @@
 # Testing and verification report
 
-This document records what was tested for VOTUSTEL Linux 1.0.1 "kit" and for
-the VOTUSTEL Linux 1.0.2 "kit" patch release, what passed, and what remains
-untested. The 1.0.1 image was built in an Ubuntu 24.04 LTS KVM build VM and
-tested in separate QEMU/KVM virtual machines for the live session and the
-installed system. VOTUSTEL Linux 1.0.2 is a package-only patch; no 1.0.2 ISO
-was built, and its update path was tested in a clean 1.0.1 VM (section 8).
+This document records what was tested for VOTUSTEL Linux 1.0.1 "kit", the
+VOTUSTEL Linux 1.0.2 "kit" patch release and the VOTUSTEL Linux 1.1.0
+"Global Roaming" release, what passed, and what remains untested. The 1.0.1
+image was built in an Ubuntu 24.04 LTS KVM build VM and tested in separate
+QEMU/KVM virtual machines for the live session and the installed system.
+VOTUSTEL Linux 1.0.2 is a package-only patch; no 1.0.2 ISO was built, and its
+update path was tested in a clean 1.0.1 VM (section 8). VOTUSTEL Linux 1.1.0
+"Global Roaming" adds the simulated US Roaming mode (AT&TT), the Support
+Centre Point Nemo easter egg, the blanket disclaimer, live hostname
+`votustel-global-roaming` and the smart anti-bloat Updater; it was built and
+published on 27 Dec 2026 and live-boot-checked in QEMU/KVM (BIOS and UEFI).
+Its checks are in section 9.
 
 ## 1. Final ISO and packages
 
@@ -50,7 +56,7 @@ dev-cyber package was built locally and not uploaded to a release.
 
 | Check | Result |
 | --- | --- |
-| Python test suite | **Passed** — **124 tests** (109 at the 1.0.1 build, 13 updater fallback tests, plus 2 for the 1.0.2 package rename/legacy detection), including 4 metainfo/copyright tests; `appstreamcli validate --no-net --no-color --strict` passes on all 5 VOTUSTEL metainfo files |
+| Python test suite | **1.0.2: Passed** — **124 tests** (109 at the 1.0.1 build, 13 updater fallback tests, plus 2 for the 1.0.2 package rename/legacy detection), including 4 metainfo/copyright tests; `appstreamcli validate --no-net --no-color --strict` passed on all 5 VOTUSTEL metainfo files. **1.1.0: 191 passed** with `appstreamcli` 1.0.2 installed (the earlier cloud-workspace run without `appstreamcli` was 190 passed, 1 failed; the only failure was the AppStream strict test; section 9) |
 | Full ISO build | **Passed** — debootstrap, apt, chroot setup, initramfs, `mksquashfs`, signed ESP and `xorriso` completed |
 | BIOS boot of final ISO in QEMU/KVM | **Passed** — live desktop reached at 1280x800 |
 | Live desktop branding | **Passed** — VOTUSTEL 1.0.1 "kit" identity, wallpaper, Votustel-Dark and Votustel themes, branded dock and Show Apps icon |
@@ -299,15 +305,114 @@ The refreshed standalone updater package was not installed separately in a VM;
 its updater files are byte-identical to the bundled updater files tested in the
 clean 1.0.1 VM (`core.py` `84909573…` in both).
 
-## 9. Known limits and untested items
+## 9. VOTUSTEL Linux 1.1.0 "Global Roaming" release
+
+VOTUSTEL Linux 1.1.0 "Global Roaming" adds the simulated US Roaming mode (AT&TT) to
+Network Status and `votustel-status`, the "Call International Call Centre
+(Point Nemo)" easter egg to Support Centre and `votustel-support`, the blanket
+disclaimer, the live hostname `votustel-global-roaming`, and the smart
+anti-bloat VOTUSTEL Updater. It was built, checked, boot-tested and published
+on 27 Dec 2026. The published release is `v1.1.0` ("VOTUSTEL Linux 1.1.0
+(Global Roaming)"),
+<https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.1.0>, with
+`VOTUSTEL-Linux-1.1.0-amd64.iso` (1,670,375,424 bytes, SHA-256
+`1a0e3daa3396368f12648675e33a6724cc1a8563fa5f4e25cc9cf9f40af7b727`),
+`votustel-desktop_1.1.0_all.deb` (2,384,124 bytes, SHA-256
+`78a6a03298cf2c46e6c5e16a0d75d29dcecf05c5a4f91765b4701d22b8a48c21`),
+`votustel-updater_1.1.0_all.deb` (56,068 bytes, SHA-256
+`7ffeaebf570b0945f6aaf6e02028974531fb780869be543bb931650ce6a6118f`) and
+`SHA256SUMS`. The standalone updater package is also on the `updater-v1.1.0`
+release. The v1.0, v1.0.1 and v1.0.2 assets were not changed.
+
+| Check | Result |
+| --- | --- |
+| Python test suite | **191 passed** with `appstreamcli` 1.0.2 on the PATH. Before `appstreamcli` was available the same suite gave 190 passed, 1 failed; that single failure was `tests/test_metainfo.py::test_appstreamcli_validate_passes_for_every_metainfo_file`. New and updated tests cover the roaming state machine (accept, decline, 24-hour cooldown, expiry, reset, config file path under `~/.config/votustel/`), fee alerts, the Point Nemo call screen content and random agent status, the new CLI flags, the README blanket disclaimer and the 1.1.0 version bump. `tests/test_updater_smart.py` covers the 14-day pacing and manual override, immediate read-only Ubuntu security alerts, the ISO age reminder, chassis detection with `--force-laptop` / `--force-desktop`, internal hardware detection and matching driver queue, peripheral Yes/No answers and desktop unchecked-by-default rules, laptop pre-checks and Uncheck Drivers, the pending queue, NetworkManager dispatcher and login autostart early exit, and the SHA-256 check before Install. |
+| AppStream strict validation | **Passed**: `appstreamcli validate --no-net --no-color --strict` (appstream 1.0.2) returned rc=0 on all five metainfo files (`config/metainfo/*.xml` and `updater/org.votustel.Updater.metainfo.xml`), with 1 pedantic notice each. |
+| ISO build | **Passed** in an Ubuntu 24.04 LTS KVM build VM (4 vCPU, 8 GiB RAM): `sudo scripts/build-iso.sh --resume --no-render` after the mode-0700 tar-transfer fix; finished 10:36 UTC on 27 Dec 2026. Outputs: ISO 1,670,375,424 bytes (under the 2 GiB GitHub limit), 1267 packages in the manifest including `votustel-desktop-kit 1.1.0`, all three 1.1.0 `.deb` files and `SHA256SUMS.debs`; `sha256sum -c` passes. Logs in `build/vm/110-logs.tgz`. Package metadata: `votustel-desktop-kit` 1.1.0, `Provides: votustel-desktop (= 1.1.0), votustel-updater (= 1.1.0)`, `Breaks`/`Replaces: votustel-desktop (<= 1.0.2), votustel-updater (<= 1.0.2)`; standalone `votustel-updater` 1.1.0. |
+| ISO content checks | **Passed** (`build/verify-iso.py`, log `build/iso-check.log`): PVD Volume Id `VOTUSTEL 1.1.0 amd64`, App Id `VOTUSTEL LINUX 1.1.0 GLOBAL ROAMING AMD64`, El Torito + GPT boot record; `.disk/info`, `README` and `grub.cfg` (1.1.0 "Global Roaming" entries, UEFI entries); squashfs `/etc/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/hosts`, `/etc/casper.conf`, `/etc/votustel-release`, `/etc/votustel/release`, `/etc/hostname`; GRUB theme, Plymouth theme "VOTUSTEL Global Roaming", GDM theme resource; installed `votustel_core.identity` 1.1.0 "Global Roaming"; all five metainfo files; evaluated `identity.DISCLAIMER` ("not affiliated", real providers Vodafone, Optus and Telstra only, AT&TT/AT&T parody note). Installed `votustel_updater` modules import cleanly; `install_command()` returns `[/usr/bin/pkexec, /usr/bin/apt-get, install, -y, --no-install-recommends, <local .deb>]` with no upgrade flag; Ubuntu security updates are warning-only (`apt-check` is linked to `/bin/true` in the image); the CLI options `--force-laptop`, `--force-desktop` and `--resume-pending` are present. |
+| BIOS live boot (QEMU/KVM) | **Passed**: VOTUSTEL GRUB theme menu (1.1.0 "Global Roaming" entries); GNOME live desktop as `votustel`; the live session script reported hostname `votustel-global-roaming`, `os-release` `PRETTY_NAME="VOTUSTEL Linux 1.1.0 \"Global Roaming\""`, `/etc/votustel-release` VERSION 1.1.0 / CODENAME "Global Roaming" / BUILD_DATE 2026-12-27, `dpkg-query`: `votustel-desktop-kit 1.1.0`, `gdm3` and `NetworkManager` active, `apt-check` -> `/bin/true`, resume helper/autostart/dispatcher files present, `drivers.py`/`app.py`/`core.py` installed, and `votustel-updater --help` showing the three new flags. The VOTUSTEL Updater window opened from GNOME search: "Installed VOTUSTEL version 1.1.0", "You are up to date" (GitHub releases API), "Chassis mode Desktop (Anti-Bloat Mode)", the **Uncheck Drivers** button and the driver queue for the real QEMU hardware. Screenshots in `build/vm/110-evidence/01..11-*.png`. |
+| UEFI boot (OVMF, Secure Boot disabled) | **Passed**: TianoCore firmware booted the DVD-ROM, the VOTUSTEL GRUB theme menu appeared, then the GNOME live desktop. Screenshots in `build/vm/110-evidence/20..24-uefi-*.png`. Secure Boot enforcement was not tested. |
+| Real network, permissions and desktop | **Not touched by design**: the roaming store writes only the local user config file `~/.config/votustel/roaming.json` (atomic replace) and `roaming.py` imports only standard-library modules. `tests/test_roaming.py` checks that the module has no subprocess, socket, NetworkManager or privilege calls. Point Nemo only builds local text; nothing is dialled. |
+| Manual CLI smoke checks | **Passed** in the cloud workspace: `votustel-status` default/`--roaming-status`/`--us-roaming`/`--us-roaming --accept-tariffs`/`--us-roaming --decline-tariffs` (with cooldown block)/`--reset-roaming`, plus JSON output, and `votustel-support --call-point-nemo` text and JSON. |
+| Syntax check | **Passed**: `python3 -m compileall -q apps updater/votustel_updater scripts`. |
+| GUI interactions (US Roaming card, tariff dialog, fee alert banner, reset button; Support Centre Point Nemo call window) | **Not run in the live VM**: the apps are installed and compiled (the Updater window was opened); the US Roaming and Point Nemo GUI interactions were not clicked through in the live session. The core logic is covered by tests; manual checks are listed below. |
+| Smart Updater flows not clicked in the live VM (Check for updates click, ISO age banner, driver Yes/No answers, queued update resume after login/reconnect, install flow) | **Not run**: the Updater window opened and showed installed 1.1.0, the Ubuntu security warning line, Desktop (Anti-Bloat Mode) and the driver queue card. Real GNOME login autostart, NetworkManager dispatcher execution with display environment, and a real queued-update install were not exercised. `tests/test_updater_smart.py` checks the scripts' shell logic and the core state machine; `tests/test_updater.py` covers the source fallbacks and the SHA-256 check. |
+| Installer flow | **Not run on 1.1.0**: the Calamares install-to-disk flow and a 1.0.2 -> 1.1.0 in-place update were verified on earlier builds and are not re-run on this ISO. |
+| Release publication | **Published**: `v1.1.0` with ISO, desktop `.deb`, updater `.deb` and `SHA256SUMS`; `updater-v1.1.0` with the updater `.deb`; updater release feed (manifest site) updated to 1.1.0 with the new desktop `.deb` SHA-256. |
+
+Manual desktop checks still needed:
+
+- Open **Network Status** and confirm **US Roaming** is off by default and the
+  card is clearly labelled `(Simulated)`.
+- Turn **US Roaming** on: confirm the `(Simulated)` tariff dialog shows header
+  `US Roaming: America's Terrible & Trusted Telco (AT&TT)` and body
+  `Signal: 1 Bar (5G E-ish) | Roaming Tariff: 400% Extra Data Tax. Accept tariffs to continue roaming?`
+  with **Accept Tariffs** and **Decline Tariffs** buttons. Closing the dialog
+  without a choice must leave US Roaming off.
+- Press **Accept Tariffs**: confirm the simulated carrier becomes
+  `AT&TT (US Roaming)` (labelled simulated). Wait for a random **Surprise
+  Roaming Fee** banner (about 15–45 seconds while roaming; it may be skipped
+  by the random chance) and confirm **Dismiss** hides it without any sound or
+  desktop interruption.
+- Press **Decline Tariffs** (after reset if needed): confirm the message
+  `Deported from US Roaming — Returning to VOTUSTEL (No Signal) for 24 hours`,
+  the carrier becomes `VOTUSTEL (No Signal)`, and turning US Roaming on again
+  during the cooldown shows the cooldown refusal instead of the tariff dialog.
+- Press **Reset US Roaming (Simulated)**: confirm the cooldown clears at once,
+  the carrier returns to the default simulated state, and the tariff dialog
+  appears again when US Roaming is turned on.
+- Open **Support Centre** and press **Call International Call Centre (Point
+  Nemo)**: confirm the `(Simulated)` call window shows
+  `Routing via submarine cable to Point Nemo (2,688 km from nearest land)...`,
+  `Ping: 99,999 ms (Deep Sea Buoy Relay) | Signal: 0.0001 Bars`,
+  `Estimated Wait Time: 47 days, 12 hours — Your call is very important to us.`,
+  a random agent status line, then (after a short delay)
+  `Call Dropped (Error: Whale Interference)` with a **Hang Up / Close** button
+  that closes the window. Confirm nothing dials and the rest of the desktop
+  stays usable while the window is open.
+- While US Roaming is on and while the Point Nemo window is open, confirm
+  screen lock, logout/login, the app launcher and other desktop functions work
+  normally.
+- Smart Updater checks on a real desktop:
+  - Open **VOTUSTEL Updater**. Confirm the Ubuntu security check runs
+    immediately and shows a warning banner only when critical patches are
+    available; confirm no Ubuntu package is ever installed by the updater.
+  - Set `last_check` in `~/.config/votustel/updater.json` to "now" and
+    reopen: confirm the routine VOTUSTEL check is skipped. Click **Check for
+    updates**: confirm it checks immediately.
+  - With a build date over 180 days in `/etc/votustel-release`, confirm the
+    soft ISO age banner appears, **Dismiss** hides it, and nothing is blocked.
+  - Run `votustel-updater --force-desktop` and `--force-laptop`: confirm the
+    toolbar mode switcher shows **Desktop (Anti-Bloat Mode)** / **Laptop
+    (Mobility Mode)**, desktop peripheral entries are unchecked, laptop
+    entries are pre-checked, **Uncheck Drivers** clears them all, and a Yes / No
+    answer is saved in `updater.json` and restored after reopening.
+  - Check that real internal hardware appears in the driver queue and absent
+    hardware never adds an entry.
+  - Queue an update (found update or drop the network mid-download), close the
+    window, and confirm `~/.config/votustel/pending_update.json` exists.
+    Reconnect or log in again: confirm `votustel-updater` opens with
+    `Signal restored — resuming queued update`, verifies the `.deb` SHA-256
+    and enables **Install update**; confirm **Dismiss** or a finished install
+    removes `pending_update.json`. Confirm neither the login helper nor the
+    NetworkManager hook stays running when nothing is pending (for example
+    `systemctl --user list-units` / `ps` shows no updater helper process).
+  - To test the dispatcher by hand: create a pending file and run
+    `sudo /etc/NetworkManager/dispatcher.d/90-votustel-updater-resume wlan0 up`
+    from a graphical session; confirm the window opens for the logged-in
+    user. Run it with no pending file and confirm it exits at once.
+
+## 10. Known limits and untested items
 
 - **Secure Boot**: the ISO carries Ubuntu's signed shim and GRUB; non-Secure-
-  Boot UEFI boot was verified on the 1.0 boot chain, not re-run on 1.0.1.
+  Boot UEFI boot was verified on the 1.0 boot chain and on 1.1.0 (section 9).
   Secure Boot acceptance is not verified.
 - **Real hardware**: Wi-Fi, Bluetooth, audio, suspend/resume, printers, dual
   boot, and writing the ISO to a USB stick were not tested in this VM.
 - **Persistent live**: the `casper-rw` menu entry was not tested.
-- **Plymouth splash**: packaged in the image/initramfs; not visually captured.
+- **Plymouth splash**: packaged in the image/initramfs; the GRUB splash and
+  boot were captured on 1.1.0, but the graphical splash itself was not
+  visually captured (the QEMU screen showed a black box during the splash).
 - **Optional `--with-dev-cyber` ISO** and dev-cyber install script were not
   run; the preview `.deb` files are tested locally.
 - **VirtualBox** was not tested; only QEMU/KVM with `-vga std` was used.
@@ -321,10 +426,29 @@ clean 1.0.1 VM (`core.py` `84909573…` in both).
 - **Network Status, Support Centre and Speed Test windows** were not re-opened
   in the 1.0.1 VMs; their desktop entries, icons and search results were
   checked.
+- **1.1.0 GUI features**: the Updater window was opened in the 1.1.0 live VM
+  (section 9) and showed installed 1.1.0, Desktop (Anti-Bloat Mode), the
+  driver queue and **You are up to date**. The US Roaming card, tariff dialog,
+  fee alert banner, reset button, the Point Nemo call window, the ISO age
+  banner, driver Yes/No answers and the queued-update resume/install flow
+  were not clicked through in the live session. Their core logic is covered
+  by tests; see the manual desktop checklist in section 9.
+- **Smart Updater real desktop behaviour**: the NetworkManager dispatcher
+  hook, login autostart entry and a real queued-update install were not
+  exercised in the live VM. Real hardware detection (`lspci` / `/sys/bus` /
+  `hostnamectl` / DMI beyond QEMU's virtual hardware) and a real `apt-check`
+  security output still need a real hardware check. The one-shot scripts
+  themselves were run in the cloud workspace with temporary pending files and
+  test overrides; the driver card was seen in the live VM.
+- **AppStream strict validation for 1.1.0** passed with `appstreamcli` 1.0.2
+  on all five metainfo files (section 9).
+- **1.1.0 installer flow**: the 1.1.0 ISO was booted live (BIOS and UEFI),
+  but the Calamares install-to-disk flow and a 1.0.2 -> 1.1.0 in-place
+  updater install were not run on this build.
 - **Checksums are integrity only**: `iso/*.sha256` and `iso/SHA256SUMS.debs`
   are not signatures.
 
-## 10. Reproducing these checks
+## 11. Reproducing these checks
 
 ```bash
 # Python test suite (no root; needs appstreamcli for the metadata test)
@@ -345,8 +469,8 @@ sudo apt-get install -y debootstrap squashfs-tools xorriso dosfstools mtools \
     rsync dpkg-dev ubuntu-keyring libglib2.0-bin libglib2.0-dev-bin appstream
 sudo scripts/build-iso.sh --no-render
 
-# Verify and boot the ISO
-cd iso && sha256sum -c VOTUSTEL-Linux-1.0.1-amd64.iso.sha256
+# Verify and boot the 1.1.0 release ISO
+cd iso && sha256sum -c VOTUSTEL-Linux-1.1.0-amd64.iso.sha256
 qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -boot d \
-    -cdrom VOTUSTEL-Linux-1.0.1-amd64.iso
+    -cdrom VOTUSTEL-Linux-1.1.0-amd64.iso
 ```

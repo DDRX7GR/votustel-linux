@@ -39,6 +39,11 @@ def state_file() -> Path:
     return config_dir() / "state.json"
 
 
+def roaming_file() -> Path:
+    """Local user config file for the simulated US Roaming state."""
+    return config_dir() / "roaming.json"
+
+
 def load_state() -> dict[str, Any]:
     path = state_file()
     try:

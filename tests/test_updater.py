@@ -931,7 +931,7 @@ def test_install_update_runs_command_and_reports_success_or_failure(tmp_path: Pa
 
 def test_links_disclaimer_and_ui_source_contract():
     assert PROJECT_URL == "https://github.com/DDRX7GR/votustel-linux"
-    assert V1_RELEASE_URL == "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.2"
+    assert V1_RELEASE_URL == "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.1.0"
     assert DISCLAIMER_LINE == (
         "SIMULATED telco branding, free non-commercial fan project, not affiliated "
         "with Vodafone, Optus or Telstra"
@@ -1003,7 +1003,7 @@ def test_updater_desktop_metadata_icon_and_package_control():
 
     control = (ROOT / "packages/votustel-updater/DEBIAN/control").read_text(encoding="utf-8")
     assert "Package: votustel-updater" in control
-    assert "Version: 1.0.2" in control
+    assert "Version: 1.1.0" in control
     assert "Architecture: all" in control
     for dep in ("python3", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1", "pkexec", "apt"):
         assert dep in control
@@ -1021,7 +1021,7 @@ def test_updater_desktop_metadata_icon_and_package_control():
     assert "from votustel_updater.app import main" in launcher.read_text(encoding="utf-8")
 
     build_script = (ROOT / "scripts/build-deb.sh").read_text(encoding="utf-8")
-    assert "UPDATER_VERSION=\"1.0.2\"" in build_script
+    assert "UPDATER_VERSION=\"1.1.0\"" in build_script
     assert "votustel-updater_${UPDATER_VERSION}_all.deb" in build_script
     assert "votustel-updater_${VERSION}_all.deb" not in build_script
     assert "--updater-only" in build_script
@@ -1034,6 +1034,7 @@ def test_updater_docs_exist():
     assert "pkexec" in readme
     assert "no background service" in readme.lower()
     assert "https://github.com/DDRX7GR/votustel-linux" in readme
+    assert "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.1.0" in readme
     assert "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.2" in readme
     assert "https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.0.1" in readme
     assert "updater-v1.0.2" in readme

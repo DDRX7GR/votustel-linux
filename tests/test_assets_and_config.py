@@ -225,13 +225,13 @@ def test_icon_theme_index_inherits_yaru_and_hicolor() -> None:
 
 def test_os_identity_files() -> None:
     os_release = (ROOT / "config/overlay/etc/os-release").read_text(encoding="utf-8")
-    assert 'PRETTY_NAME="VOTUSTEL Linux 1.0.2 \\"kit\\""' in os_release
+    assert 'PRETTY_NAME="VOTUSTEL Linux 1.1.0 \\"Global Roaming\\""' in os_release
     assert "ID=votustel" in os_release
     assert 'ID_LIKE="ubuntu debian"' in os_release
     assert "UBUNTU_CODENAME=noble" in os_release
     assert "VERSION_CODENAME=noble" in os_release
-    assert 'VERSION="1.0.2 \\"kit\\""' in os_release
-    assert 'VERSION_ID="1.0.2"' in os_release
+    assert 'VERSION="1.1.0 \\"Global Roaming\\""' in os_release
+    assert 'VERSION_ID="1.1.0"' in os_release
     assert "http" not in os_release, "os-release should not advertise non-existent URLs"
     # Ubuntu repositories and unattended security updates use these origins.
     unattended = (ROOT / "config/overlay/etc/apt/apt.conf.d/51unattended-upgrades-votustel").read_text(
@@ -244,9 +244,9 @@ def test_os_identity_files() -> None:
 
     lsb = (ROOT / "config/overlay/etc/lsb-release").read_text(encoding="utf-8")
     assert "DISTRIB_ID=VOTUSTEL" in lsb
-    assert "DISTRIB_RELEASE=1.0.2" in lsb
-    assert "DISTRIB_CODENAME=kit" in lsb
-    assert "1.0.2" in lsb and "kit" in lsb
+    assert "DISTRIB_RELEASE=1.1.0" in lsb
+    assert 'DISTRIB_CODENAME="Global Roaming"' in lsb
+    assert "1.1.0" in lsb and "Global Roaming" in lsb
 
     casper = (ROOT / "config/overlay/etc/casper.conf").read_text(encoding="utf-8")
     for key in ("USERNAME", "USERFULLNAME", "HOST", "BUILD_SYSTEM", "FLAVOUR"):
@@ -256,7 +256,7 @@ def test_os_identity_files() -> None:
     # Ubuntu or Debian; any other value breaks loading the overlay module.
     assert 'export BUILD_SYSTEM="Ubuntu"' in casper
     assert (ROOT / "config/overlay/etc/hostname").read_text(encoding="utf-8").strip() == "votustel"
-    assert (ROOT / "config/overlay/etc/issue").read_text(encoding="utf-8").startswith("VOTUSTEL Linux 1.0.2 \"kit\"")
+    assert (ROOT / "config/overlay/etc/issue").read_text(encoding="utf-8").startswith("VOTUSTEL Linux 1.1.0 \"Global Roaming\"")
     assert (ROOT / "config/overlay/etc/votustel/release").is_file()
 
 
@@ -353,7 +353,7 @@ def test_branding_integration_points() -> None:
     assert "Real Ubuntu" not in grub_theme
     assert "base underneath" not in grub_theme
     assert "VOTUSTEL Linux" in grub_theme
-    assert 'text = "VOTUSTEL Linux 1.0.2 - select an entry or wait 8 seconds."' in grub_theme
+    assert 'text = "VOTUSTEL Linux 1.1.0 - select an entry or wait 8 seconds."' in grub_theme
 
     # chroot-setup installs the Yaru gresources, renames Ubuntu session entries
     # and hides the upstream Calamares launcher.
@@ -436,7 +436,7 @@ def test_calamares_config_is_consistent_with_our_branding() -> None:
         encoding="utf-8"
     )
     assert "componentName: votustel" in branding
-    assert 'versionedName:       VOTUSTEL Linux 1.0.2 "kit"' in branding
+    assert 'versionedName:       VOTUSTEL Linux 1.1.0 "Global Roaming"' in branding
     assert "productUrl" not in branding and "supportUrl" not in branding
     # Calamares 3.3 treats a missing slideshow key as a fatal branding error.
     # Use the built-in image slideshow with the generated welcome image.
@@ -474,7 +474,7 @@ def test_iso_grub_config_has_live_entries_and_efi_extras() -> None:
 
     loopback = (ROOT / "config/iso/loopback.cfg").read_text(encoding="utf-8")
     assert "iso-scan/filename=" in loopback
-    assert "VOTUSTEL-Linux-1.0.2-amd64.iso" in loopback
+    assert "VOTUSTEL-Linux-1.1.0-amd64.iso" in loopback
 
 
 # ---------------------------------------------------------------------------
@@ -560,7 +560,7 @@ def _control_fields(path: Path) -> dict[str, str]:
 def test_package_metadata_is_consistent_with_lists() -> None:
     desktop = _control_fields(ROOT / "packages/votustel-desktop/DEBIAN/control")
     assert desktop["Package"] == "votustel-desktop-kit"
-    assert desktop["Version"] == "1.0.2"
+    assert desktop["Version"] == "1.1.0"
     assert desktop["Architecture"] == "all"
     for dep in (
         "python3", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1",
@@ -568,14 +568,15 @@ def test_package_metadata_is_consistent_with_lists() -> None:
     ):
         assert dep in desktop["Depends"], f"votustel-desktop Depends missing {dep}"
     assert "preview" in desktop["Description"].lower()
-    # Desktop 1.0.2 carries the Updater. It uses a new package name because
-    # Updater 1.0.1 runs apt-get with --no-upgrade, which skips an installed
-    # package with the same name. Breaks/Replaces removes the old desktop and
-    # updater packages in the same apt step.
-    assert desktop["Breaks"] == "votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)"
-    assert desktop["Replaces"] == "votustel-desktop (<= 1.0.1), votustel-updater (<= 1.0.2)"
-    assert desktop["Provides"] == "votustel-desktop (= 1.0.2), votustel-updater (= 1.0.2)"
+    # Desktop 1.1.0 keeps the votustel-desktop-kit package name introduced in
+    # 1.0.2. Updater 1.0.1 runs apt-get with --no-upgrade, which skips an
+    # installed package with the same name. Breaks/Replaces removes the old
+    # desktop and updater packages in the same apt step.
+    assert desktop["Breaks"] == "votustel-desktop (<= 1.0.2), votustel-updater (<= 1.0.2)"
+    assert desktop["Replaces"] == "votustel-desktop (<= 1.0.2), votustel-updater (<= 1.0.2)"
+    assert desktop["Provides"] == "votustel-desktop (= 1.1.0), votustel-updater (= 1.1.0)"
     assert "Updater" in desktop["Description"]
+    assert "Version 1.1.0 (Global Roaming)" in desktop["Description"]
 
     postinst = ROOT / "packages/votustel-desktop/DEBIAN/postinst"
     assert postinst.is_file()
@@ -655,7 +656,7 @@ def test_package_overlay_is_safe_and_contains_apps_and_assets(tmp_path: Path) ->
         assert mode & stat.S_IXUSR, f"{exe} should be executable"
 
     apps_dir = dest / "usr/lib/votustel/apps"
-    for rel in ("votustel_core/identity.py", "votustel_core/speedtest.py", "votustel_ui.py",
+    for rel in ("votustel_core/identity.py", "votustel_core/roaming.py", "votustel_core/speedtest.py", "votustel_ui.py",
                 "votustel_apps.css", "votustel_network_status/app.py",
                 "votustel_support_centre/app.py", "votustel_speed_test/app.py",
                 "votustel_core/quickfix.py", "votustel_quick_fix/app.py"):
@@ -814,13 +815,13 @@ def test_overlay_etc_is_readable_by_system_users() -> None:
     assert "chown root:root /etc\nchmod 0755 /etc" in chroot_setup
     assert "chown root:root /etc/polkit-1\nchmod 0755 /etc/polkit-1" in chroot_setup
     hosts = (ROOT / "config/overlay/etc/hosts").read_text(encoding="utf-8")
-    assert "127.0.1.1" in hosts and "votustel-kit" in hosts
+    assert "127.0.1.1" in hosts and "votustel-global-roaming" in hosts
 
 
 def test_build_deb_bundles_updater_into_desktop_and_keeps_standalone_build() -> None:
     build = (ROOT / "scripts/build-deb.sh").read_text(encoding="utf-8")
-    assert 'VERSION="1.0.2"' in build
-    assert 'UPDATER_VERSION="1.0.2"' in build
+    assert 'VERSION="1.1.0"' in build
+    assert 'UPDATER_VERSION="1.1.0"' in build
     assert "install_updater_tree()" in build
     assert 'bash "$ROOT/scripts/assemble-overlay.sh" "$STAGE" --package' in build
     assert 'install_updater_tree "$STAGE"' in build
@@ -843,33 +844,141 @@ def test_build_deb_bundles_updater_into_desktop_and_keeps_standalone_build() -> 
 
 def test_build_iso_bundles_updater_and_quickfix_and_uses_1_0_2_names() -> None:
     build = (ROOT / "scripts/build-iso.sh").read_text(encoding="utf-8")
-    assert 'VERSION="1.0.2"' in build
-    assert 'ISO_NAME="VOTUSTEL-Linux-1.0.2-amd64.iso"' in build
-    assert 'ISO_LABEL="VOTUSTEL 1.0.2 amd64"' in build
+    assert 'VERSION="1.1.0"' in build
+    assert 'ISO_NAME="VOTUSTEL-Linux-1.1.0-amd64.iso"' in build
+    assert 'ISO_LABEL="VOTUSTEL 1.1.0 amd64"' in build
     assert 'scripts/build-deb.sh" --no-render' in build
-    assert "votustel-desktop_1.0.2_all.deb" in build
-    # The 1.0.2 desktop package contains the Updater, so the ISO build must
+    assert "votustel-desktop_1.1.0_all.deb" in build
+    # The 1.1.0 desktop package contains the Updater, so the ISO build must
     # not install the standalone updater package beside it.
-    assert "votustel-updater_1.0.2_all.deb" not in build
+    assert "votustel-updater_1.1.0_all.deb" not in build
     assert "apt-get install -y --no-install-recommends" in build
     assert "org.votustel.QuickFix.desktop" in build
     assert "org.votustel.Updater.desktop" in build
     assert "usr/bin/votustel-quick-fix usr/bin/votustel-updater" in build
-    assert "VOTUSTEL-Linux-1.0.2-amd64.manifest" in build
-    assert 'VOTUSTEL Linux 1.0.2 "kit"' in build
+    assert "VOTUSTEL-Linux-1.1.0-amd64.manifest" in build
+    assert 'VOTUSTEL Linux 1.1.0 "Global Roaming"' in build
 
     updater = _control_fields(ROOT / "packages/votustel-updater/DEBIAN/control")
-    assert updater["Version"] == "1.0.2"
+    assert updater["Version"] == "1.1.0"
     assert "Vodafone, Optus or Telstra" in updater["Description"]
     dev = _control_fields(ROOT / "packages/votustel-dev-cyber/DEBIAN/control")
-    assert dev["Version"] == "1.0.2"
+    assert dev["Version"] == "1.1.0"
 
     identity = (ROOT / "apps/votustel_core/identity.py").read_text(encoding="utf-8")
-    assert 'VERSION = "1.0.2"' in identity
-    assert 'CODENAME = "kit"' in identity
-    assert 'DISPLAY_VERSION = "1.0.2"' in identity
+    assert 'VERSION = "1.1.0"' in identity
+    assert 'CODENAME = "Global Roaming"' in identity
+    assert 'DISPLAY_VERSION = "1.1.0"' in identity
 
     release = (ROOT / "config/overlay/etc/votustel/release").read_text(encoding="utf-8")
-    assert 'VERSION="1.0.2"' in release and 'CODENAME="kit"' in release
+    assert 'VERSION="1.1.0"' in release and 'CODENAME="Global Roaming"' in release
     casper = (ROOT / "config/overlay/etc/casper.conf").read_text(encoding="utf-8")
-    assert 'export HOST="votustel-kit"' in casper
+    assert 'export HOST="votustel-global-roaming"' in casper
+
+
+def test_readme_disclaimer_and_provider_names() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    intro = text[: text.index("## ")]
+    intro_flat = " ".join(intro.replace(">", " ").split())
+    assert "VOTUSTEL Linux is a non-commercial" in intro_flat
+    assert (
+        "parody project and is not affiliated with, endorsed by, or connected "
+        "to any real-world telecommunications provider anywhere in the world"
+    ) in intro_flat
+    for name in ("Vodafone", "Optus", "Telstra"):
+        assert name in intro, f"README disclaimer must keep naming {name}"
+    assert "AT&T" in intro and "AT&TT" in intro
+    assert "NBN" not in text
+    for other in ("TPG", "Verizon", "T-Mobile", "Vodacom", "Three UK", "Spark NZ"):
+        assert other not in text, f"README names an unexpected real provider: {other}"
+    roaming_part = text[text.index("US Roaming Mode"):]
+    assert "AT&T" in roaming_part and "AT&TT" in roaming_part
+    for required in (
+        "votustel-status --reset-roaming",
+        "Call International Call Centre (Point Nemo)",
+        "Deported from US Roaming",
+        "Surprise Roaming Fee",
+    ):
+        assert required in text
+
+
+def test_disclaimer_and_start_pages_cover_new_features() -> None:
+    import sys
+
+    sys.path.insert(0, str(ROOT / "apps"))
+    from votustel_core.identity import DISCLAIMER
+
+    flat = " ".join(DISCLAIMER.split())
+    assert "non-commercial parody" in flat
+    assert (
+        "not affiliated with, endorsed by, or connected to any real-world "
+        "telecommunications provider anywhere in the world"
+    ) in flat
+    assert "AT&T" in DISCLAIMER and "AT&TT" in DISCLAIMER
+    for other in ("NBN", "TPG", "Verizon", "T-Mobile", "Vodacom"):
+        assert other not in DISCLAIMER, f"disclaimer names an unexpected provider: {other}"
+    network_html = (ROOT / "config/start/network.html").read_text(encoding="utf-8")
+    assert "US Roaming (Simulated)" in network_html
+    assert "--reset-roaming" in network_html
+    support_html = (ROOT / "config/start/support.html").read_text(encoding="utf-8")
+    assert "Call International Call Centre (Point Nemo)" in support_html
+    assert "--call-point-nemo" in support_html
+
+
+def test_1_1_0_codename_is_global_roaming_and_older_kit_history_stays() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert 'VOTUSTEL Linux 1.1.0 "Global Roaming"' in readme
+    assert '1.1.0 "kit"' not in readme
+    assert "VOTUSTEL Linux 1.0.2" in readme
+
+    for page in ("index.html", "about.html", "network.html", "support.html", "speedtest.html"):
+        html = (ROOT / "config/start" / page).read_text(encoding="utf-8")
+        assert "1.1.0 &ldquo;Global Roaming&rdquo;" in html, page
+        assert "&ldquo;kit&rdquo;" not in html, page
+
+    updater_readme = (ROOT / "updater/README.md").read_text(encoding="utf-8")
+    assert "v1.1.0 release (Global Roaming)" in updater_readme
+    assert "v1.0.2 release (kit)" in updater_readme
+    assert "v1.0.1 release (kit)" in updater_readme
+
+    architecture = (ROOT / "docs/ARCHITECTURE.md").read_text(encoding="utf-8")
+    assert 'VOTUSTEL Linux 1.1.0 "Global Roaming"' in architecture
+    assert 'VOTUSTEL Linux 1.0.1 "kit"' in architecture
+    assert 'VOTUSTEL Linux 1.0.2 "kit"' in architecture
+    assert "votustel-global-roaming" in architecture
+
+    testing = (ROOT / "docs/TESTING.md").read_text(encoding="utf-8")
+    assert 'VOTUSTEL Linux 1.1.0 "Global Roaming"' in testing
+    assert 'VOTUSTEL Linux 1.0.2 "kit"' in testing
+
+    iso_readme = (ROOT / "iso/README.md").read_text(encoding="utf-8")
+    assert '1.1.0 "Global Roaming"' in iso_readme
+    assert '1.0.1 "kit"' in iso_readme
+
+    grub_theme = (ROOT / "branding/grub/theme.txt").read_text(encoding="utf-8")
+    assert 'VOTUSTEL Linux 1.1.0 - Global Roaming' in grub_theme
+    make_brand = (ROOT / "scripts/make_brand_svgs.py").read_text(encoding="utf-8")
+    assert 'VOTUSTEL Linux 1.1.0 - Global Roaming' in make_brand
+    assert "Name=VOTUSTEL Global Roaming" in make_brand
+    plymouth = (ROOT / "branding/plymouth/votustel.plymouth").read_text(encoding="utf-8")
+    assert "Name=VOTUSTEL Global Roaming" in plymouth
+
+    for rel in (
+        "config/overlay/etc/issue",
+        "config/overlay/etc/issue.net",
+        "config/overlay/etc/update-motd.d/10-help-text",
+        "config/overlay/etc/os-release",
+        "config/overlay/usr/lib/os-release",
+        "config/overlay/etc/lsb-release",
+        "config/overlay/etc/votustel/release",
+        "config/iso/grub.cfg",
+        "config/iso/loopback.cfg",
+        "config/iso/README",
+        "config/applications/org.votustel.Installer.desktop",
+        "config/overlay/etc/calamares/settings.conf",
+        "Makefile",
+        "scripts/build-iso.sh",
+    ):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        assert "Global Roaming" in text, f"{rel} must name the 1.1.0 codename"
+        assert '1.1.0 "kit"' not in text and '1.1.0 \\"kit\\"' not in text, rel

@@ -19,14 +19,20 @@ from votustel_ui import (
     make_card_heading,
     make_header,
     make_kv_row,
+    make_pill,
     make_scrolled_content,
     make_text_label,
     set_votustel_dark,
 )
 
 from votustel_core.identity import SATIRE_NOTICE
-from votustel_core.support import ISSUES, QueueTicket, SupportSession
-from votustel_core.support import queue_by_id
+from votustel_core.support import (
+    ISSUES,
+    POINT_NEMO_LABEL,
+    QueueTicket,
+    SupportSession,
+    queue_by_id,
+)
 
 APP_ID = "org.votustel.SupportCentre"
 
@@ -48,6 +54,7 @@ class SupportCentreWindow(Adw.ApplicationWindow):
         self._session = SupportSession()
         self._queues = self._session.list_queues()
         self._ticket: QueueTicket | None = None
+        self._point_nemo_window: Gtk.Window | None = None
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         root.append(
@@ -72,11 +79,12 @@ class SupportCentreWindow(Adw.ApplicationWindow):
         content.append(self._build_queue_card())
         content.append(self._build_chat_card())
         content.append(self._build_troubleshooting_card())
+        content.append(self._build_point_nemo_card())
 
         content.append(
             make_text_label(
-                "Responses, queues and wait times are generated locally from templates. No real support agent, "
-                "call centre, or AI service is contacted.",
+                "Responses, queues, wait times and the Point Nemo easter egg are generated locally from templates. "
+                "No real support agent, call centre, telephone service or AI service is contacted.",
                 classes=("vt-footer",),
             )
         )
@@ -274,6 +282,85 @@ class SupportCentreWindow(Adw.ApplicationWindow):
             lines.append(f"{number}. {step}")
         lines.extend(["", plan.closing, "", plan.notice])
         self._steps_label.set_label("\n".join(lines))
+
+    # ------------------------------------------------------------------
+    # Easter egg: Call International Call Centre (Point Nemo)
+    # ------------------------------------------------------------------
+
+    def _build_point_nemo_card(self) -> Gtk.Box:
+        card = make_card("vt-card-sim")
+        card.append(
+            make_card_heading("International Call Centre (Point Nemo)", "SIMULATED", "sim")
+        )
+        card.append(
+            make_text_label(
+                "An easter egg. Nothing is dialled and no real call, network or telephone service is used.",
+                classes=("vt-body",),
+            )
+        )
+        self._point_nemo_button = make_button(POINT_NEMO_LABEL)
+        self._point_nemo_button.set_halign(Gtk.Align.START)
+        self._point_nemo_button.connect("clicked", self._on_point_nemo_clicked)
+        card.append(self._point_nemo_button)
+        return card
+
+    def _on_point_nemo_clicked(self, _button: Gtk.Button) -> None:
+        if self._point_nemo_window is not None:
+            self._point_nemo_window.present()
+            return
+        call = self._session.call_point_nemo()
+
+        window = Gtk.Window(title=call.title)
+        window.set_transient_for(self)
+        window.set_modal(False)
+        window.set_default_size(680, -1)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(20)
+        box.set_margin_bottom(20)
+        box.set_margin_start(22)
+        box.set_margin_end(22)
+        box.append(make_pill("(Simulated)", "sim"))
+        box.append(make_text_label(call.title, classes=("vt-card-title",)))
+        box.append(make_text_label(call.routing, classes=("vt-body",), selectable=True))
+        box.append(make_text_label(call.ping, classes=("vt-body",), selectable=True))
+        box.append(make_text_label(call.wait, classes=("vt-body",), selectable=True))
+        status_label = make_text_label(
+            f"Agent status: {call.agent_status}", classes=("vt-satire-text",)
+        )
+        box.append(status_label)
+        dropped_banner = make_banner(call.dropped, "sim", "dialog-warning-symbolic")
+        dropped_banner.set_visible(False)
+        box.append(dropped_banner)
+        box.append(make_text_label(call.notice, classes=("vt-muted",)))
+
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        buttons.set_halign(Gtk.Align.END)
+        hang_up = make_button(call.hang_up_label)
+        hang_up.set_tooltip_text("Close this simulated call screen")
+        hang_up.connect("clicked", lambda _button, w=window: w.close())
+        buttons.append(hang_up)
+        box.append(buttons)
+        window.set_child(box)
+
+        timers: dict[str, int | None] = {"drop": None}
+
+        def show_drop() -> bool:
+            timers["drop"] = None
+            dropped_banner.set_visible(True)
+            return False
+
+        def on_close(_window: Gtk.Window) -> bool:
+            if timers["drop"] is not None:
+                GLib.source_remove(timers["drop"])
+                timers["drop"] = None
+            self._point_nemo_window = None
+            return False
+
+        window.connect("close-request", on_close)
+        self._point_nemo_window = window
+        timers["drop"] = GLib.timeout_add_seconds(4, show_drop)
+        window.present()
 
 
 class SupportCentreApplication(Adw.Application):

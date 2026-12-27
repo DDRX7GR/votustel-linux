@@ -1,7 +1,7 @@
-PRETTY_NAME="VOTUSTEL Linux 1.0.2 \"kit\""
+PRETTY_NAME="VOTUSTEL Linux 1.1.0 \"Global Roaming\""
 NAME="VOTUSTEL Linux"
-VERSION_ID="1.0.2"
-VERSION="1.0.2 \"kit\""
+VERSION_ID="1.1.0"
+VERSION="1.1.0 \"Global Roaming\""
 VERSION_CODENAME=noble
 ID=votustel
 ID_LIKE="ubuntu debian"

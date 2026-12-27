@@ -1,4 +1,4 @@
-# VOTUSTEL Linux 1.0.2 "kit" - developer entry points.
+# VOTUSTEL Linux 1.1.0 "Global Roaming" - developer entry points.
 # Run `make help` for the short list.
 
 SHELL := /usr/bin/env bash

@@ -836,7 +836,7 @@ def make_templates() -> None:
         "grub/theme.txt",
         """
 # VOTUSTEL Linux GRUB theme (GRUB 2.12 / Ubuntu 24.04)
-title-text: "VOTUSTEL Linux 1.0.2 - kit"
+title-text: "VOTUSTEL Linux 1.1.0 - Global Roaming"
 title-color: "#f4f8fc"
 desktop-image: "background.png"
 desktop-color: "#071426"
@@ -861,7 +861,7 @@ desktop-color: "#071426"
     width = 76%
     align = "left"
     color = "#7f9fbe"
-    text = "VOTUSTEL Linux 1.0.2 - select an entry or wait 8 seconds."
+    text = "VOTUSTEL Linux 1.1.0 - select an entry or wait 8 seconds."
 }
 """,
     )
@@ -869,7 +869,7 @@ desktop-color: "#071426"
         "plymouth/votustel.plymouth",
         """
 [Plymouth Theme]
-Name=VOTUSTEL kit
+Name=VOTUSTEL Global Roaming
 Description=Dark navy VOTUSTEL boot splash with an orbiting signal packet.
 ModuleName=two-step
 

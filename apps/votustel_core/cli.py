@@ -18,6 +18,26 @@ from . import identity
 from .netstate import RealNetworkState, collect_real_state
 from .outage import BOARD_NOTICE, board_lines, list_reports, outage_board, write_report
 from .paths import load_saved_simulated_state, save_simulated_state
+from .roaming import (
+    ACCEPTED_MESSAGE,
+    ACCEPT_LABEL,
+    DECLINE_LABEL,
+    DECLINED_MESSAGE,
+    RESET_MESSAGE,
+    ROAMING_NOTICE,
+    TARIFF_BODY,
+    TARIFF_DIALOG_TITLE,
+    TARIFF_HEADER,
+    RoamingCooldownError,
+    RoamingState,
+    accept_tariffs,
+    cooldown_message,
+    decline_tariffs,
+    format_cooldown,
+    request_us_roaming,
+    reset_roaming,
+    roaming_state,
+)
 from .signal import SignalReading, collect_signal_readings
 from .simulated import (
     STATE_KEYS,
@@ -33,6 +53,7 @@ from .speedtest import (
 )
 from .support import (
     ISSUES,
+    POINT_NEMO_LABEL,
     SupportSession,
     banner_lines,
     queue_by_id,
@@ -145,7 +166,7 @@ def _real_lines(real: RealNetworkState, color: bool) -> list[str]:
     return lines
 
 
-def _simulated_lines(sim: SimulatedStatus, color: bool) -> list[str]:
+def _simulated_lines(sim: SimulatedStatus, color: bool, roaming: RoamingState) -> list[str]:
     sev_style = {
         "ok": "teal",
         "warning": "amber",
@@ -153,9 +174,19 @@ def _simulated_lines(sim: SimulatedStatus, color: bool) -> list[str]:
         "error": "red",
     }.get(sim.severity, "white")
     state_text = _c(f"{sim.label} [SIMULATED]", sev_style, color)
+    if roaming.cooldown_active:
+        cooldown_text = (
+            f"{format_cooldown(roaming.cooldown_remaining_seconds)} remaining (Simulated; "
+            f"ends {roaming.cooldown_until})"
+        )
+    else:
+        cooldown_text = "None (Simulated)"
     return [
         _c("SIMULATED VOTUSTEL STATUS - not your real connection", "bold", color),
         f"  State       : {state_text}",
+        f"  Carrier     : {roaming.label}",
+        f"  US Roaming  : {'On' if roaming.us_roaming_active else 'Off'} (Simulated)",
+        f"  Cooldown    : {cooldown_text}",
         f"  Headline    : {sim.headline}",
         f"  Detail      : {sim.detail}",
         f"  ETA         : {sim.restoration}",
@@ -164,14 +195,201 @@ def _simulated_lines(sim: SimulatedStatus, color: bool) -> list[str]:
     ]
 
 
+def _roaming_lines(state: RoamingState, color: bool) -> list[str]:
+    lines = [
+        _c("US Roaming status (Simulated)", "bold", color),
+        f"  Simulated carrier : {state.label}",
+        f"  US Roaming        : {'On' if state.us_roaming_active else 'Off'} (Simulated)",
+    ]
+    if state.cooldown_active:
+        lines.append(
+            f"  Cooldown          : {format_cooldown(state.cooldown_remaining_seconds)} remaining (Simulated)"
+        )
+        lines.append(f"  Cooldown ends     : {state.cooldown_until} (Simulated)")
+    else:
+        lines.append("  Cooldown          : None (Simulated)")
+        lines.append("  Cooldown ends     : Not on cooldown (Simulated)")
+    lines.append(f"  Config file       : {state.config_path}")
+    lines.append(f"  Notice            : {state.notice}")
+    return lines
+
+
+def _tariff_lines(color: bool) -> list[str]:
+    return [
+        _c(TARIFF_DIALOG_TITLE, "bold", color),
+        f"  Header  : {TARIFF_HEADER}",
+        f"  Body    : {TARIFF_BODY}",
+        f"  Buttons : {ACCEPT_LABEL} | {DECLINE_LABEL}",
+        "  Notice  : (Simulated) Nothing is dialled and no real carrier is contacted.",
+    ]
+
+
 def _cmd_status(args: argparse.Namespace) -> int:
     if args.save and not args.state:
         print("votustel-status: --save needs --state (for example --state outage --save)", file=sys.stderr)
         return 2
+    roaming_actions = [
+        name
+        for name, selected in (
+            ("--us-roaming", args.us_roaming),
+            ("--roaming-status", args.roaming_status),
+            ("--reset-roaming", args.reset_roaming),
+        )
+        if selected
+    ]
+    if len(roaming_actions) > 1:
+        print(
+            "votustel-status: choose one roaming action at a time: " + ", ".join(roaming_actions),
+            file=sys.stderr,
+        )
+        return 2
+    if args.accept_tariffs and args.decline_tariffs:
+        print(
+            "votustel-status: choose --accept-tariffs or --decline-tariffs, not both",
+            file=sys.stderr,
+        )
+        return 2
+    if (args.accept_tariffs or args.decline_tariffs) and not args.us_roaming:
+        option = "--accept-tariffs" if args.accept_tariffs else "--decline-tariffs"
+        print(f"votustel-status: {option} needs --us-roaming", file=sys.stderr)
+        return 2
+    if roaming_actions and (args.state or args.save):
+        print(
+            "votustel-status: choose one action at a time: roaming options or --state/--save",
+            file=sys.stderr,
+        )
+        return 2
+
+    color = _color_enabled(args)
+
+    if args.reset_roaming:
+        state = reset_roaming()
+        if args.json:
+            _print_json(
+                {
+                    "tool": "votustel-status",
+                    "simulated": True,
+                    "notice": ROAMING_NOTICE,
+                    "message": RESET_MESSAGE,
+                    "roaming": state.to_dict(),
+                }
+            )
+        else:
+            print(_c("US Roaming reset (Simulated)", "bold", color))
+            print(f"  {RESET_MESSAGE}")
+            print(f"  Simulated carrier : {state.label}")
+            print("  Cooldown          : Cleared (Simulated)")
+            print(f"  Config file       : {state.config_path}")
+        return 0
+
+    if args.roaming_status:
+        state = roaming_state()
+        if args.json:
+            _print_json(
+                {
+                    "tool": "votustel-status",
+                    "simulated": True,
+                    "notice": ROAMING_NOTICE,
+                    "roaming": state.to_dict(),
+                }
+            )
+        else:
+            print("\n".join(_roaming_lines(state, color)))
+        return 0
+
+    if args.us_roaming:
+        request = request_us_roaming()
+        if not request.allowed:
+            if args.json:
+                _print_json(
+                    {
+                        "tool": "votustel-status",
+                        "simulated": True,
+                        "notice": ROAMING_NOTICE,
+                        "allowed": False,
+                        "message": request.message,
+                        "roaming": request.state.to_dict(),
+                    }
+                )
+            else:
+                print(_c("US Roaming unavailable (Simulated)", "bold", color))
+                print(f"  {request.message}")
+                print(f"  Simulated carrier : {request.state.label}")
+                print("  No tariff dialog was shown and nothing changed.")
+            return 0
+        if args.accept_tariffs:
+            try:
+                state = accept_tariffs()
+            except RoamingCooldownError as exc:
+                print(f"votustel-status: {exc}", file=sys.stderr)
+                return 2
+            if args.json:
+                _print_json(
+                    {
+                        "tool": "votustel-status",
+                        "simulated": True,
+                        "notice": ROAMING_NOTICE,
+                        "allowed": True,
+                        "accepted": True,
+                        "message": ACCEPTED_MESSAGE,
+                        "roaming": state.to_dict(),
+                    }
+                )
+            else:
+                print(_c("US Roaming: tariffs accepted (Simulated)", "bold", color))
+                print(f"  {ACCEPTED_MESSAGE}")
+                print(f"  Simulated carrier : {state.label}")
+                print("  US Roaming        : On (Simulated)")
+                print(f"  Config file       : {state.config_path}")
+            return 0
+        if args.decline_tariffs:
+            state = decline_tariffs()
+            if args.json:
+                _print_json(
+                    {
+                        "tool": "votustel-status",
+                        "simulated": True,
+                        "notice": ROAMING_NOTICE,
+                        "allowed": True,
+                        "declined": True,
+                        "message": DECLINED_MESSAGE,
+                        "roaming": state.to_dict(),
+                    }
+                )
+            else:
+                print(_c("US Roaming: tariffs declined (Simulated)", "bold", color))
+                print(f"  {DECLINED_MESSAGE}")
+                print(f"  Simulated carrier : {state.label}")
+                print(
+                    f"  Cooldown          : {format_cooldown(state.cooldown_remaining_seconds)} remaining (Simulated)"
+                )
+                print(f"  Cooldown ends     : {state.cooldown_until} (Simulated)")
+                print(f"  Config file       : {state.config_path}")
+            return 0
+        if args.json:
+            _print_json(
+                {
+                    "tool": "votustel-status",
+                    "simulated": True,
+                    "notice": ROAMING_NOTICE,
+                    "allowed": True,
+                    "message": request.message,
+                    "tariff_dialog": request.dialog_dict(),
+                    "roaming": request.state.to_dict(),
+                }
+            )
+        else:
+            print("\n".join(_tariff_lines(color)))
+            print(f"  {request.message}")
+            print(f"  Simulated carrier : {request.state.label}")
+            print("  Nothing changed. Re-run with --accept-tariffs or --decline-tariffs.")
+        return 0
+
     key = args.state or load_saved_simulated_state()
     if args.save:
         save_simulated_state(key)
     sim = simulate_state(key)
+    roaming = roaming_state()
     real = collect_real_state()
     if args.json:
         _print_json(
@@ -182,15 +400,15 @@ def _cmd_status(args: argparse.Namespace) -> int:
                 "notice": identity.SIMULATED_NOTICE,
                 "real": real.to_dict(),
                 "simulated_status": sim.to_dict(),
+                "roaming": roaming.to_dict(),
             }
         )
         return 0
-    color = _color_enabled(args)
     print(_c(identity.version_line(), "bold", color))
     print()
     print("\n".join(_real_lines(real, color)))
     print()
-    print("\n".join(_simulated_lines(sim, color)))
+    print("\n".join(_simulated_lines(sim, color, roaming)))
     print()
     print(
         _c(
@@ -214,6 +432,7 @@ def _cmd_support(args: argparse.Namespace) -> int:
             ("--message", args.message is not None),
             ("--chat", args.chat),
             ("--troubleshoot", args.troubleshoot is not None),
+            ("--call-point-nemo", args.call_point_nemo),
         )
         if selected
     ]
@@ -262,6 +481,14 @@ def _cmd_support(args: argparse.Namespace) -> int:
                 "notice": identity.SATIRE_NOTICE,
                 "plan": plan.to_dict(),
             }
+        elif args.call_point_nemo:
+            call = session.call_point_nemo()
+            payload = {
+                "tool": "votustel-support",
+                "simulated": True,
+                "notice": call.notice,
+                "call": call.to_dict(),
+            }
         else:
             payload = {
                 "tool": "votustel-support",
@@ -287,6 +514,21 @@ def _cmd_support(args: argparse.Namespace) -> int:
                 print("VOTUSTEL bot (fictional): Thank you for choosing VOTUSTEL. Please imagine a survey.")
                 return 0
             print("VOTUSTEL bot (fictional): " + session.automated_reply(message))
+
+    if args.call_point_nemo:
+        call = session.call_point_nemo()
+        print("\n".join(banner_lines()))
+        print()
+        print(_c(call.title, "bold", color))
+        print(f"  {call.routing}")
+        print(f"  {call.ping}")
+        print(f"  {call.wait}")
+        print(f"  Agent status: {call.agent_status}")
+        print()
+        print(_c(call.dropped, "amber", color))
+        print(f"  {call.hang_up_label}")
+        print(f"  {call.notice}")
+        return 0
 
     if args.join is not None:
         try:
@@ -339,6 +581,7 @@ def _cmd_support(args: argparse.Namespace) -> int:
     print("     votustel-support --message 'my internet is slow'")
     print("     votustel-support --troubleshoot no-internet")
     print("     votustel-support --chat")
+    print(f"     votustel-support --call-point-nemo   {POINT_NEMO_LABEL}")
     print()
     print(f"Available issues: {', '.join(ISSUES)}")
     return 0
@@ -581,9 +824,9 @@ def _cmd_about(args: argparse.Namespace) -> int:
     print("Ubuntu and GNOME components keep their own upstream licences.")
     print()
     print("Commands:")
-    print("  votustel-status     Real connection details + a clearly labelled simulated status")
+    print("  votustel-status     Real connection details + simulated status and US Roaming (AT&TT)")
     print("  votustel-signal     Real Wi-Fi, Ethernet and mobile signal data where available")
-    print("  votustel-support    Fictional support queues, replies and troubleshooting (satire)")
+    print("  votustel-support    Fictional support queues, replies, troubleshooting and Point Nemo (satire)")
     print("  votustel-outage     Simulated outage board and local report writer")
     print("  votustel-speedtest  Real download, upload, latency, jitter and probe-loss test")
     print("  votustel-toast      Low-urgency satirical desktop notification")
@@ -611,6 +854,31 @@ def _build_parser() -> argparse.ArgumentParser:
     status = subparsers.add_parser("status", help="real connection + simulated VOTUSTEL status")
     status.add_argument("--state", type=_state_arg, metavar="STATE", help="simulated state to show")
     status.add_argument("--save", action="store_true", help="save the simulated state for apps and later runs")
+    status.add_argument(
+        "--us-roaming",
+        action="store_true",
+        help="try the simulated US Roaming (AT&TT) toggle and show the (Simulated) tariff dialog",
+    )
+    status.add_argument(
+        "--accept-tariffs",
+        action="store_true",
+        help="with --us-roaming: accept the simulated tariffs; carrier becomes AT&TT (US Roaming)",
+    )
+    status.add_argument(
+        "--decline-tariffs",
+        action="store_true",
+        help="with --us-roaming: decline; VOTUSTEL (No Signal) plus a 24-hour simulated cooldown",
+    )
+    status.add_argument(
+        "--roaming-status",
+        action="store_true",
+        help="show the current simulated carrier state and US Roaming cooldown",
+    )
+    status.add_argument(
+        "--reset-roaming",
+        action="store_true",
+        help="clear the simulated US Roaming cooldown and carrier state immediately",
+    )
     status.add_argument("--json", action="store_true", help="machine-readable output")
     status.add_argument("--no-color", action="store_true", help="disable ANSI colour")
     status.set_defaults(func=_cmd_status)
@@ -620,6 +888,11 @@ def _build_parser() -> argparse.ArgumentParser:
     support.add_argument("--message", metavar="TEXT", help="get one fictional automated reply")
     support.add_argument("--chat", action="store_true", help="interactive fictional chat")
     support.add_argument("--troubleshoot", metavar="ISSUE", help="fictional troubleshooting steps")
+    support.add_argument(
+        "--call-point-nemo",
+        action="store_true",
+        help=f"{POINT_NEMO_LABEL} (simulated call screen; nothing is dialled)",
+    )
     support.add_argument("--seed", type=int, default=None, help="seed for repeatable jokes")
     support.add_argument("--json", action="store_true", help="machine-readable output")
     support.add_argument("--no-color", action="store_true", help="disable ANSI colour")

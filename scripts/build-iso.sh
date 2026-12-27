@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the VOTUSTEL Linux 1.0.2 "kit" live/installer ISO (amd64, hybrid BIOS/UEFI).
+# Build the VOTUSTEL Linux 1.1.0 "Global Roaming" live/installer ISO (amd64, hybrid BIOS/UEFI).
 #
 # Usage:
 #   scripts/build-iso.sh --prepare            no root needed: render assets and
@@ -28,9 +28,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.0.2"
-ISO_NAME="VOTUSTEL-Linux-1.0.2-amd64.iso"
-ISO_LABEL="VOTUSTEL 1.0.2 amd64"
+VERSION="1.1.0"
+ISO_NAME="VOTUSTEL-Linux-1.1.0-amd64.iso"
+ISO_LABEL="VOTUSTEL 1.1.0 amd64"
 MIRROR="${VOTUSTEL_UBUNTU_MIRROR:-http://archive.ubuntu.com/ubuntu}"
 SECURITY_MIRROR="${VOTUSTEL_UBUNTU_SECURITY_MIRROR:-http://security.ubuntu.com/ubuntu}"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1767225600}"
@@ -176,7 +176,7 @@ if [[ "$RESUME" == "1" ]]; then
     mkdir -p "$WORK"
     rm -f "$CHROOT/tmp/votustel-chroot-setup.sh" "$CHROOT/tmp/votustel-eltorito.img" \
           "$CHROOT/tmp/votustel-dev-cyber.deb" \
-          "$CHROOT/tmp/votustel-desktop_1.0.2_all.deb"
+          "$CHROOT/tmp/votustel-desktop_1.1.0_all.deb"
     # The chroot may have been left without a resolver or policy-rc.d by an interruption.
     [[ -f "$CHROOT/usr/sbin/policy-rc.d" ]] || { printf '#!/bin/sh\nexit 101\n' > "$CHROOT/usr/sbin/policy-rc.d"; chmod 0755 "$CHROOT/usr/sbin/policy-rc.d"; }
     rm -f "$CHROOT/etc/resolv.conf"
@@ -264,10 +264,10 @@ if ! bash "$ROOT/scripts/build-deb.sh" --no-render >"$LOG_DIR/build-deb.log" 2>&
     tail -n 60 "$LOG_DIR/build-deb.log" >&2
     die "building the VOTUSTEL .deb packages failed (log: $LOG_DIR/build-deb.log)"
 fi
-desktop_deb="$OUTDIR/votustel-desktop_1.0.2_all.deb"
+desktop_deb="$OUTDIR/votustel-desktop_1.1.0_all.deb"
 [[ -f "$desktop_deb" ]] || die "missing built package: $desktop_deb"
 install -m 0644 "$desktop_deb" "$CHROOT/tmp/$(basename "$desktop_deb")"
-# votustel-desktop 1.0.2 contains the VOTUSTEL Updater. Installing the
+# votustel-desktop 1.1.0 contains the VOTUSTEL Updater. Installing the
 # standalone votustel-updater deb as well would conflict with it.
 if ! chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8 \
         apt-get install -y --no-install-recommends \
@@ -277,14 +277,14 @@ if ! chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.U
     die "installing votustel-desktop (with VOTUSTEL Updater) into the chroot failed (log: $LOG_DIR/votustel-packages-install.log)"
 fi
 rm -f "$CHROOT/tmp/$(basename "$desktop_deb")"
-echo "    installed votustel-desktop 1.0.2 (includes VOTUSTEL Updater 1.0.2) into the live/installed image"
+echo "    installed votustel-desktop 1.1.0 (includes VOTUSTEL Updater 1.1.0) into the live/installed image"
 
 if [[ "$WITH_DEV_CYBER" == "1" ]]; then
     log "Stage 5c/8: adding the optional dev/cyber metapackage"
     dpkg-deb --root-owner-group --build "$ROOT/packages/votustel-dev-cyber" \
-        "$WORK/votustel-dev-cyber_1.0.2_all.deb" >"$LOG_DIR/dev-cyber-deb.log" 2>&1 \
+        "$WORK/votustel-dev-cyber_1.1.0_all.deb" >"$LOG_DIR/dev-cyber-deb.log" 2>&1 \
         || die "could not build votustel-dev-cyber metapackage"
-    install -m 0644 "$WORK/votustel-dev-cyber_1.0.2_all.deb" "$CHROOT/tmp/votustel-dev-cyber.deb"
+    install -m 0644 "$WORK/votustel-dev-cyber_1.1.0_all.deb" "$CHROOT/tmp/votustel-dev-cyber.deb"
     if ! chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive dpkg -i /tmp/votustel-dev-cyber.deb \
             >"$LOG_DIR/dev-cyber-install.log" 2>&1; then
         tail -n 40 "$LOG_DIR/dev-cyber-install.log" >&2
@@ -398,7 +398,7 @@ install -m 0644 "$ROOT/branding/generated/grub/background.png" "$ISODIR/boot/gru
 install -m 0644 "$ROOT/config/iso/grub.cfg" "$ISODIR/boot/grub/grub.cfg"
 install -m 0644 "$ROOT/config/iso/loopback.cfg" "$ISODIR/boot/grub/loopback.cfg"
 install -m 0644 "$ROOT/config/iso/README" "$ISODIR/README"
-printf 'VOTUSTEL Linux 1.0.2 "kit" - Release amd64 (Ubuntu 24.04 LTS base)\n' > "$ISODIR/.disk/info"
+printf 'VOTUSTEL Linux 1.1.0 "Global Roaming" - Release amd64 (Ubuntu 24.04 LTS base)\n' > "$ISODIR/.disk/info"
 : > "$ISODIR/.disk/base_installable"
 
 # The installed-system disk gets the squashfs size for casper's sanity checks.
@@ -416,7 +416,7 @@ if ! env -u SOURCE_DATE_EPOCH mksquashfs "$CHROOT" "$ISODIR/casper/filesystem.sq
     tail -n 30 "$LOG_DIR/mksquashfs.log" >&2
     die "mksquashfs failed (log: $LOG_DIR/mksquashfs.log)"
 fi
-install -m 0644 "$WORK/filesystem.manifest" "$OUTDIR/VOTUSTEL-Linux-1.0.2-amd64.manifest"
+install -m 0644 "$WORK/filesystem.manifest" "$OUTDIR/VOTUSTEL-Linux-1.1.0-amd64.manifest"
 
 # ---------------------------------------------------------------------------
 # EFI System Partition image (appended GPT partition 2) with Ubuntu's signed
@@ -463,7 +463,7 @@ rm -f "$ISO_PATH"
 if ! xorriso -as mkisofs \
         -J -joliet-long -l -r \
         -V "$ISO_LABEL" \
-        -A "VOTUSTEL Linux 1.0.2 kit amd64" \
+        -A "VOTUSTEL Linux 1.1.0 Global Roaming amd64" \
         -publisher "VOTUSTEL Linux contributors" \
         -b boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table \
         --grub2-boot-info --grub2-mbr "$WORK/boot_hybrid.img" \
@@ -486,7 +486,7 @@ cat <<EOF
 Outputs:
   ISO:        $ISO_PATH
   SHA-256:    $OUTDIR/$ISO_NAME.sha256
-  Packages:   $OUTDIR/VOTUSTEL-Linux-1.0.2-amd64.manifest
+  Packages:   $OUTDIR/VOTUSTEL-Linux-1.1.0-amd64.manifest
   Logs:       $LOG_DIR/
 
 Test it in a VM (see README.md):

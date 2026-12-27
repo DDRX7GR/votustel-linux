@@ -1,20 +1,29 @@
 Package: votustel-updater
-Version: 1.0.2
+Version: 1.1.0
 Section: utils
 Priority: optional
 Architecture: all
 Maintainer: VOTUSTEL Linux contributors <noreply@votustel.invalid>
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, pkexec, apt
 Installed-Size: 260
-Description: manual update checker and installer for VOTUSTEL Linux
+Description: smart anti-bloat update checker and installer for VOTUSTEL Linux
  Small companion package for VOTUSTEL Linux. It shows the installed
- VOTUSTEL version and checks GitHub releases, with backup update sources
- if GitHub fails, only when the user clicks "Check for updates". If a newer
- release has a VOTUSTEL .deb asset, it shows the release notes, downloads
- that .deb, verifies its SHA-256 against the trusted checksum, and installs
- only that .deb through the normal desktop PolicyKit package helper.
+ VOTUSTEL version and checks GitHub releases, with backup update sources.
+ Routine VOTUSTEL checks are paced to at most once every 14 days; a manual
+ "Check for updates" click always checks now. Ubuntu security updates are
+ checked immediately on every run and shown as a clear warning only: the
+ updater never installs Ubuntu packages. A soft ISO age reminder appears
+ when the base image is over 180 days old. Internal hardware and chassis are
+ detected with zero clicks; peripheral driver entries are optional choices
+ with Yes/No brand prompts, and Laptop (Mobility Mode) pre-checks them with a
+ prominent Uncheck Drivers button. If a newer release has a VOTUSTEL .deb asset, it
+ shows the release notes, downloads that .deb, verifies its SHA-256 against
+ the trusted checksum, and installs only that .deb through the normal
+ desktop PolicyKit package helper. Queued updates resume after login or
+ network reconnect without a background daemon, and the .deb SHA-256 is
+ verified again before Install.
  .
- It has no background service, no automatic checks and no automatic
+ It has no background service and no persistent daemon, and no automatic
  installs. It does not upgrade Ubuntu packages or change Ubuntu repositories.
  .
  SIMULATED telco branding, free non-commercial fan project, not affiliated

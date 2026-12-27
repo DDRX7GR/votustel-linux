@@ -61,7 +61,7 @@ def test_all_command_help_and_launcher_help(tmp_path: Path):
         assert command in proc.stdout
     proc = run_cli(tmp_path, "votustel", "--version")
     assert proc.returncode == 0
-    assert 'VOTUSTEL Linux 1.0.2 "kit"' in proc.stdout
+    assert 'VOTUSTEL Linux 1.1.0 "Global Roaming"' in proc.stdout
 
 
 def test_status_json_saves_state_and_launcher_reuses_it(tmp_path: Path):
@@ -317,8 +317,247 @@ def test_about_cli(tmp_path: Path):
     assert proc.returncode == 0
     data = json.loads(proc.stdout)
     assert data["name"] == "VOTUSTEL Linux"
-    assert data["codename"] == "kit"
-    assert data["version"] == "1.0.2"
+    assert data["codename"] == "Global Roaming"
+    assert data["version"] == "1.1.0"
     assert "not affiliated" in data["disclaimer"]
+    assert "any real-world telecommunications provider anywhere in the world" in data["disclaimer"]
+    assert "Vodafone, Optus and Telstra" in data["disclaimer"]
+    assert "AT&T" in data["disclaimer"]
+    assert "NBN" not in data["disclaimer"]
     assert "Ubuntu 24.04 LTS" in data["base"]
     assert "permission" in data["data_safety_note"]
+
+
+def test_status_roaming_default_status_and_config_path(tmp_path: Path):
+    proc = run_cli(tmp_path, "votustel-status", "--json")
+    assert proc.returncode == 0, proc.stderr
+    data = json.loads(proc.stdout)
+    roaming = data["roaming"]
+    assert roaming["simulated"] is True
+    assert roaming["carrier"] == "VOTUSTEL (No Signal)"
+    assert roaming["us_roaming_active"] is False
+    assert roaming["cooldown_active"] is False
+    assert roaming["cooldown_until"] is None
+    assert roaming["label"] == "VOTUSTEL (No Signal) (Simulated)"
+    assert "(Simulated)" in roaming["notice"]
+    assert roaming["config_path"] == str(tmp_path / "config" / "votustel" / "roaming.json")
+    assert not (tmp_path / "config" / "votustel" / "roaming.json").exists()
+
+    shown = run_cli(tmp_path, "votustel-status", "--roaming-status", "--json")
+    assert shown.returncode == 0, shown.stderr
+    shown_data = json.loads(shown.stdout)
+    assert shown_data["tool"] == "votustel-status"
+    assert shown_data["simulated"] is True
+    assert shown_data["roaming"]["carrier"] == "VOTUSTEL (No Signal)"
+    assert shown_data["roaming"]["simulated"] is True
+
+    text = run_cli(tmp_path, "votustel-status", "--roaming-status")
+    assert text.returncode == 0
+    out = text.stdout
+    assert "US Roaming status (Simulated)" in out
+    assert "VOTUSTEL (No Signal) (Simulated)" in out
+    assert "Off (Simulated)" in out
+    assert "Cooldown" in out
+    assert "Cooldown          : None (Simulated)" in out
+    assert "Cooldown ends     : Not on cooldown (Simulated)" in out
+    assert str(tmp_path / "config" / "votustel" / "roaming.json") in out
+
+    default_text = run_cli(tmp_path, "votustel-status")
+    assert default_text.returncode == 0
+    assert "Carrier     : VOTUSTEL (No Signal) (Simulated)" in default_text.stdout
+    assert "US Roaming  : Off (Simulated)" in default_text.stdout
+
+
+def test_status_roaming_cli_tariff_dialog_accept_and_persist(tmp_path: Path):
+    dialog = run_cli(tmp_path, "votustel-status", "--us-roaming")
+    assert dialog.returncode == 0, dialog.stderr
+    out = dialog.stdout
+    assert "(Simulated)" in out
+    assert "US Roaming: America's Terrible & Trusted Telco (AT&TT)" in out
+    assert (
+        "Signal: 1 Bar (5G E-ish) | Roaming Tariff: 400% Extra Data Tax. "
+        "Accept tariffs to continue roaming?"
+    ) in out
+    assert "Accept Tariffs" in out and "Decline Tariffs" in out
+    assert "Nothing changed" in out
+    config = tmp_path / "config" / "votustel" / "roaming.json"
+    assert not config.exists()
+
+    dialog_json = json.loads(run_cli(tmp_path, "votustel-status", "--us-roaming", "--json").stdout)
+    assert dialog_json["allowed"] is True
+    assert dialog_json["tariff_dialog"]["header"] == (
+        "US Roaming: America's Terrible & Trusted Telco (AT&TT)"
+    )
+    assert dialog_json["tariff_dialog"]["buttons"] == ["Accept Tariffs", "Decline Tariffs"]
+    assert dialog_json["tariff_dialog"]["simulated"] is True
+    assert "(Simulated)" in dialog_json["tariff_dialog"]["title"]
+
+    accepted = run_cli(tmp_path, "votustel-status", "--us-roaming", "--accept-tariffs", "--json")
+    assert accepted.returncode == 0, accepted.stderr
+    accepted_data = json.loads(accepted.stdout)
+    assert accepted_data["accepted"] is True
+    assert accepted_data["roaming"]["carrier"] == "AT&TT (US Roaming)"
+    assert accepted_data["roaming"]["us_roaming_active"] is True
+    assert accepted_data["roaming"]["label"] == "AT&TT (US Roaming) (Simulated)"
+    assert accepted_data["roaming"]["simulated"] is True
+    assert config.exists()
+    stored = json.loads(config.read_text(encoding="utf-8"))
+    assert stored["carrier"] == "AT&TT (US Roaming)"
+    assert stored["us_roaming"] is True
+    assert stored["simulated"] is True
+
+    status = json.loads(run_cli(tmp_path, "votustel-status", "--json").stdout)
+    assert status["roaming"]["carrier"] == "AT&TT (US Roaming)"
+    text = run_cli(tmp_path, "votustel-status")
+    assert "AT&TT (US Roaming) (Simulated)" in text.stdout
+    assert "US Roaming  : On (Simulated)" in text.stdout
+
+
+def test_status_roaming_cli_decline_cooldown_and_reset(tmp_path: Path):
+    config = tmp_path / "config" / "votustel" / "roaming.json"
+    declined = run_cli(tmp_path, "votustel-status", "--us-roaming", "--decline-tariffs")
+    assert declined.returncode == 0, declined.stderr
+    assert (
+        "Deported from US Roaming — Returning to VOTUSTEL (No Signal) for 24 hours"
+        in declined.stdout
+    )
+    assert "VOTUSTEL (No Signal) (Simulated)" in declined.stdout
+    assert "Cooldown" in declined.stdout
+    stored = json.loads(config.read_text(encoding="utf-8"))
+    assert stored["carrier"] == "VOTUSTEL (No Signal)"
+    assert stored["us_roaming"] is False
+    assert isinstance(stored["cooldown_until"], str) and stored["cooldown_until"]
+
+    state = json.loads(
+        run_cli(tmp_path, "votustel-status", "--roaming-status", "--json").stdout
+    )["roaming"]
+    assert state["carrier"] == "VOTUSTEL (No Signal)"
+    assert state["us_roaming_active"] is False
+    assert state["cooldown_active"] is True
+    assert 86000 <= state["cooldown_remaining_seconds"] <= 86400
+    assert state["cooldown_until"]
+
+    blocked = run_cli(tmp_path, "votustel-status", "--us-roaming", "--accept-tariffs", "--json")
+    assert blocked.returncode == 0
+    blocked_data = json.loads(blocked.stdout)
+    assert blocked_data["allowed"] is False
+    assert "cooldown" in blocked_data["message"].lower()
+    assert "(Simulated)" in blocked_data["message"]
+    assert "tariff_dialog" not in blocked_data
+    assert blocked_data["roaming"]["carrier"] == "VOTUSTEL (No Signal)"
+    assert blocked_data["roaming"]["us_roaming_active"] is False
+
+    blocked_text = run_cli(tmp_path, "votustel-status", "--us-roaming")
+    assert blocked_text.returncode == 0
+    assert "US Roaming unavailable (Simulated)" in blocked_text.stdout
+    assert "US Roaming: America's Terrible & Trusted Telco (AT&TT)" not in blocked_text.stdout
+    assert "Accept Tariffs" not in blocked_text.stdout
+    assert "Decline Tariffs" not in blocked_text.stdout
+    assert "cooldown" in blocked_text.stdout.lower()
+    assert "No tariff dialog was shown" in blocked_text.stdout
+
+    blocked_decline = run_cli(
+        tmp_path, "votustel-status", "--us-roaming", "--decline-tariffs", "--json"
+    )
+    assert blocked_decline.returncode == 0
+    blocked_decline_data = json.loads(blocked_decline.stdout)
+    assert blocked_decline_data["allowed"] is False
+    assert "tariff_dialog" not in blocked_decline_data
+    stored_after = json.loads(config.read_text(encoding="utf-8"))
+    assert stored_after["cooldown_until"] == stored["cooldown_until"]
+
+    reset = run_cli(tmp_path, "votustel-status", "--reset-roaming", "--json")
+    assert reset.returncode == 0
+    reset_data = json.loads(reset.stdout)
+    assert "reset" in reset_data["message"].lower()
+    assert "(Simulated)" in reset_data["message"]
+    assert reset_data["roaming"]["carrier"] == "VOTUSTEL (No Signal)"
+    assert reset_data["roaming"]["cooldown_active"] is False
+    assert reset_data["roaming"]["cooldown_until"] is None
+    stored = json.loads(config.read_text(encoding="utf-8"))
+    assert stored["cooldown_until"] is None
+
+    reset_text = run_cli(tmp_path, "votustel-status", "--reset-roaming")
+    assert reset_text.returncode == 0
+    assert "US Roaming reset (Simulated)" in reset_text.stdout
+    assert "Cooldown          : Cleared (Simulated)" in reset_text.stdout
+
+    accepted = run_cli(tmp_path, "votustel-status", "--us-roaming", "--accept-tariffs", "--json")
+    assert json.loads(accepted.stdout)["accepted"] is True
+    assert json.loads(accepted.stdout)["roaming"]["carrier"] == "AT&TT (US Roaming)"
+
+
+def test_status_roaming_cli_options_help_and_errors(tmp_path: Path):
+    help_proc = run_cli(tmp_path, "votustel-status", "--help")
+    assert help_proc.returncode == 0
+    for option in (
+        "--us-roaming",
+        "--accept-tariffs",
+        "--decline-tariffs",
+        "--roaming-status",
+        "--reset-roaming",
+    ):
+        assert option in help_proc.stdout
+
+    no_request = run_cli(tmp_path, "votustel-status", "--accept-tariffs")
+    assert no_request.returncode == 2
+    assert "needs --us-roaming" in no_request.stderr
+
+    both = run_cli(
+        tmp_path, "votustel-status", "--us-roaming", "--accept-tariffs", "--decline-tariffs"
+    )
+    assert both.returncode == 2
+    assert "not both" in both.stderr
+
+    two_actions = run_cli(tmp_path, "votustel-status", "--reset-roaming", "--roaming-status")
+    assert two_actions.returncode == 2
+    assert "one roaming action" in two_actions.stderr
+
+    mixed = run_cli(tmp_path, "votustel-status", "--reset-roaming", "--state", "outage")
+    assert mixed.returncode == 2
+    assert "one action at a time" in mixed.stderr
+
+
+def test_support_cli_point_nemo_option_and_output(tmp_path: Path):
+    help_proc = run_cli(tmp_path, "votustel-support", "--help")
+    assert help_proc.returncode == 0, help_proc.stderr
+    assert "--call-point-nemo" in help_proc.stdout
+    assert "Call International Call Centre (Point Nemo)" in help_proc.stdout
+
+    overview = run_cli(tmp_path, "votustel-support")
+    assert overview.returncode == 0
+    assert "Call International Call Centre (Point Nemo)" in overview.stdout
+
+    call = run_cli(tmp_path, "votustel-support", "--call-point-nemo", "--seed", "7")
+    assert call.returncode == 0, call.stderr
+    out = call.stdout
+    assert "SATIRE ONLY" in out
+    assert "(Simulated)" in out
+    assert "International Call Centre (Point Nemo) (Simulated)" in out
+    assert "Routing via submarine cable to Point Nemo (2,688 km from nearest land)..." in out
+    assert "Ping: 99,999 ms (Deep Sea Buoy Relay) | Signal: 0.0001 Bars" in out
+    assert (
+        "Estimated Wait Time: 47 days, 12 hours — Your call is very important to us." in out
+    )
+    assert "Agent status: " in out
+    assert "Call Dropped (Error: Whale Interference)" in out
+    assert "Hang Up / Close" in out
+    assert "Nothing was dialled" in out
+
+    first = json.loads(
+        run_cli(tmp_path, "votustel-support", "--call-point-nemo", "--seed", "7", "--json").stdout
+    )
+    second = json.loads(
+        run_cli(tmp_path, "votustel-support", "--call-point-nemo", "--seed", "7", "--json").stdout
+    )
+    assert first == second
+    assert first["simulated"] is True
+    assert first["call"]["simulated"] is True
+    assert first["call"]["dropped"] == "Call Dropped (Error: Whale Interference)"
+    assert first["call"]["hang_up_label"] == "Hang Up / Close"
+    assert first["call"]["routing"].startswith("Routing via submarine cable to Point Nemo")
+    assert "(Simulated)" in first["notice"]
+
+    conflict = run_cli(tmp_path, "votustel-support", "--call-point-nemo", "--join", "outages")
+    assert conflict.returncode == 2
+    assert "one action at a time" in conflict.stderr

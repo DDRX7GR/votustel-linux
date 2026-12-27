@@ -17,6 +17,31 @@ AUTOMATED_REPLY_FOOTER = (
     "\n\n[Fictional automated reply. No real support agent or AI saw this message.]"
 )
 
+# Support Centre easter egg: the simulated International Call Centre at Point Nemo.
+# Nothing is dialled; every line below is local template text.
+POINT_NEMO_LABEL = "Call International Call Centre (Point Nemo)"
+POINT_NEMO_TITLE = "International Call Centre (Point Nemo) (Simulated)"
+POINT_NEMO_ROUTING = (
+    "Routing via submarine cable to Point Nemo (2,688 km from nearest land)..."
+)
+POINT_NEMO_PING = "Ping: 99,999 ms (Deep Sea Buoy Relay) | Signal: 0.0001 Bars"
+POINT_NEMO_WAIT = (
+    "Estimated Wait Time: 47 days, 12 hours — Your call is very important to us."
+)
+POINT_NEMO_DROPPED = "Call Dropped (Error: Whale Interference)"
+POINT_NEMO_HANG_UP = "Hang Up / Close"
+POINT_NEMO_NOTICE = (
+    "(Simulated) Nothing was dialled. No real call, network or telephone service is used."
+)
+POINT_NEMO_AGENT_STATUS_LINES: tuple[str, ...] = (
+    "Please hold while an agent swims to the router...",
+    "An agent has reached the buoy and is looking for the handset...",
+    "Your call is travelling through 2,688 km of very patient cable...",
+    "A simulated agent is putting on flippers before answering...",
+    "The Point Nemo desk is currently closed for a whale crossing...",
+    "An agent is negotiating with a seabird for the last working handset...",
+)
+
 
 @dataclass(frozen=True)
 class SupportQueue:
@@ -58,11 +83,29 @@ class TroubleshootingPlan:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class PointNemoCall:
+    """Simulated call screen for the Point Nemo easter egg. Nothing is dialled."""
+
+    title: str
+    routing: str
+    ping: str
+    wait: str
+    agent_status: str
+    dropped: str
+    hang_up_label: str
+    simulated: bool = True
+    notice: str = POINT_NEMO_NOTICE
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
 QUEUES: tuple[SupportQueue, ...] = (
     SupportQueue(
         "residential",
         "Residential Fibre",
-        "For fictional fibre, pretend NBN boxes, and routers with one blinking light.",
+        "For fictional fibre, pretend fibre boxes, and routers with one blinking light.",
         24,
         187,
     ),
@@ -275,6 +318,18 @@ class SupportSession:
                 f"Unknown issue {issue!r}. Choose one of: {', '.join(ISSUES)}"
             )
         return _TROUBLESHOOTING[key]
+
+    def call_point_nemo(self) -> PointNemoCall:
+        """Return the simulated Point Nemo call screen with a random agent line."""
+        return PointNemoCall(
+            title=POINT_NEMO_TITLE,
+            routing=POINT_NEMO_ROUTING,
+            ping=POINT_NEMO_PING,
+            wait=POINT_NEMO_WAIT,
+            agent_status=self.rng.choice(POINT_NEMO_AGENT_STATUS_LINES),
+            dropped=POINT_NEMO_DROPPED,
+            hang_up_label=POINT_NEMO_HANG_UP,
+        )
 
 
 _TROUBLESHOOTING: dict[str, TroubleshootingPlan] = {

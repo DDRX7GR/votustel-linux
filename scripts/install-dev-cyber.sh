@@ -64,8 +64,8 @@ if command -v dpkg-deb >/dev/null 2>&1; then
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     dpkg-deb --root-owner-group --build "$ROOT/packages/votustel-dev-cyber" \
-        "$tmp/votustel-dev-cyber_1.0.2_all.deb" >/dev/null
-    apt-get install -y "$tmp/votustel-dev-cyber_1.0.2_all.deb"
+        "$tmp/votustel-dev-cyber_1.1.0_all.deb" >/dev/null
+    apt-get install -y "$tmp/votustel-dev-cyber_1.1.0_all.deb"
 fi
 
 cat <<'EOF'

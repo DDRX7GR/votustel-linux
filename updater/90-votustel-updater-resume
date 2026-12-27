@@ -1,0 +1,49 @@
+#!/bin/sh
+# NetworkManager dispatcher hook: resume a queued VOTUSTEL update when the
+# network returns. It exits at once when no pending_update.json exists. It
+# starts no daemon and uses no memory while idle.
+set -eu
+
+action="${2:-}"
+case "$action" in
+    up|dhcp4-change|dhcp6-change|connectivity-change) ;;
+    *) exit 0 ;;
+esac
+
+pending_glob="${VOTUSTEL_UPDATER_PENDING_GLOB:-/home/*/.config/votustel/pending_update.json /root/.config/votustel/pending_update.json}"
+helper="${VOTUSTEL_UPDATER_RESUME_HELPER:-/usr/libexec/votustel-updater-resume}"
+runtime_root="${VOTUSTEL_UPDATER_RUNTIME_DIR:-/run/user}"
+
+for pattern in $pending_glob; do
+    for pending in $pattern; do
+        [ -f "$pending" ] || continue
+        owner="$(stat -c '%u' "$pending" 2>/dev/null || echo 0)"
+        user="$(stat -c '%U' "$pending" 2>/dev/null || echo root)"
+        home="$(getent passwd "$owner" 2>/dev/null | cut -d: -f6 || true)"
+        if [ -z "$home" ]; then
+            home="$(dirname "$(dirname "$(dirname "$pending")")")"
+        fi
+        config_home="$(dirname "$(dirname "$pending")")"
+        if [ "$owner" = "0" ] || [ "$(id -u)" != "0" ]; then
+            # Root's own queue, or a test run as a normal user: start the
+            # one-shot helper directly with the queue owner's config path.
+            HOME="$home" XDG_CONFIG_HOME="$config_home" "$helper" || true
+            continue
+        fi
+        runtime_dir="$runtime_root/$owner"
+        if command -v runuser >/dev/null 2>&1; then
+            runuser -u "$user" -- env \
+                HOME="$home" \
+                XDG_CONFIG_HOME="$home/.config" \
+                XDG_RUNTIME_DIR="$runtime_dir" \
+                DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime_dir/bus" \
+                DISPLAY="${DISPLAY:-:0}" \
+                XAUTHORITY="${XAUTHORITY:-$home/.Xauthority}" \
+                "$helper" || true
+        else
+            su -s /bin/sh -c "HOME='$home' XDG_CONFIG_HOME='$home/.config' XDG_RUNTIME_DIR='$runtime_dir' DBUS_SESSION_BUS_ADDRESS='unix:path=$runtime_dir/bus' '$helper'" "$user" || true
+        fi
+    done
+done
+
+exit 0

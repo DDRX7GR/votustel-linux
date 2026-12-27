@@ -31,6 +31,16 @@
     <binary>votustel-speed-test</binary>
   </provides>
   <releases>
+    <release version="1.1.0" date="2026-12-27">
+      <description>
+        <p>VOTUSTEL Linux 1.1.0 "Global Roaming" feature update.</p>
+        <ul>
+          <li>Smart Anti-Bloat Updater: 14-day paced VOTUSTEL checks, manual check always runs now, and immediate Ubuntu security alerts that are never installed by the updater.</li>
+          <li>Soft dismissible 180-day ISO age reminder, zero-click internal hardware and chassis detection, optional peripheral prompts and the Uncheck Drivers button.</li>
+          <li>Queued updates resume after login or network reconnect without a background daemon; SHA-256 is verified before Install.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.2" date="2026-12-26"/>
     <release version="1.0.1" date="2026-12-26"/>
   </releases>

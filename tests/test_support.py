@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+import inspect
+
 import pytest
 
+from votustel_core import support as support_module
 from votustel_core.support import (
     AUTOMATED_REPLY_FOOTER,
     ISSUES,
+    POINT_NEMO_AGENT_STATUS_LINES,
+    POINT_NEMO_DROPPED,
+    POINT_NEMO_HANG_UP,
+    POINT_NEMO_LABEL,
+    POINT_NEMO_NOTICE,
+    POINT_NEMO_PING,
+    POINT_NEMO_ROUTING,
+    POINT_NEMO_TITLE,
+    POINT_NEMO_WAIT,
     QUEUES,
+    PointNemoCall,
     SupportSession,
     banner_lines,
     classify_message,
@@ -124,3 +137,53 @@ def test_banner_is_clear_about_satire():
     text = "\n".join(banner_lines())
     assert "SATIRE ONLY" in text
     assert "cannot open, change, or fix a real" in text
+
+
+def test_point_nemo_call_screen_content_is_exact_and_simulated():
+    assert POINT_NEMO_LABEL == "Call International Call Centre (Point Nemo)"
+    assert POINT_NEMO_TITLE == "International Call Centre (Point Nemo) (Simulated)"
+    assert POINT_NEMO_ROUTING == (
+        "Routing via submarine cable to Point Nemo (2,688 km from nearest land)..."
+    )
+    assert POINT_NEMO_PING == "Ping: 99,999 ms (Deep Sea Buoy Relay) | Signal: 0.0001 Bars"
+    assert POINT_NEMO_WAIT == (
+        "Estimated Wait Time: 47 days, 12 hours — Your call is very important to us."
+    )
+    assert POINT_NEMO_DROPPED == "Call Dropped (Error: Whale Interference)"
+    assert POINT_NEMO_HANG_UP == "Hang Up / Close"
+    assert "Please hold while an agent swims to the router..." in POINT_NEMO_AGENT_STATUS_LINES
+    assert "(Simulated)" in POINT_NEMO_NOTICE
+    assert "Nothing was dialled" in POINT_NEMO_NOTICE
+
+    call = SupportSession(seed=1).call_point_nemo()
+    assert isinstance(call, PointNemoCall)
+    assert call.simulated is True
+    assert "(Simulated)" in call.title
+    assert "(Simulated)" in call.notice
+    assert call.routing == POINT_NEMO_ROUTING
+    assert call.ping == POINT_NEMO_PING
+    assert call.wait == POINT_NEMO_WAIT
+    assert call.dropped == POINT_NEMO_DROPPED
+    assert call.hang_up_label == POINT_NEMO_HANG_UP
+    assert call.agent_status in POINT_NEMO_AGENT_STATUS_LINES
+    data = call.to_dict()
+    assert data["simulated"] is True
+    assert data["agent_status"] == call.agent_status
+    assert data["dropped"] == "Call Dropped (Error: Whale Interference)"
+
+
+def test_point_nemo_agent_status_is_seeded_and_random():
+    first = SupportSession(seed=7).call_point_nemo()
+    again = SupportSession(seed=7).call_point_nemo()
+    assert first == again
+    statuses = {
+        SupportSession(seed=seed).call_point_nemo().agent_status for seed in range(40)
+    }
+    assert len(statuses) > 1
+    assert statuses <= set(POINT_NEMO_AGENT_STATUS_LINES)
+
+
+def test_point_nemo_easter_egg_uses_no_network_or_process():
+    source = inspect.getsource(support_module)
+    for forbidden in ("socket", "urllib", "subprocess", "pkexec", "http://", "https://"):
+        assert forbidden not in source, f"support.py must not use {forbidden}"

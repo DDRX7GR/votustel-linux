@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=VOTUSTEL Updater
-GenericName=Update Checker
-Comment=Check GitHub releases for a VOTUSTEL update package
+GenericName=Smart Anti-Bloat Updater
+Comment=Smart update checks, hardware-aware driver queue and queued update resume for VOTUSTEL Linux
 Exec=/usr/bin/votustel-updater
 Icon=org.votustel.Updater
 Terminal=false

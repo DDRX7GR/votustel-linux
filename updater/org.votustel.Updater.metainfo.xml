@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>org.votustel.Updater</id>
   <name>VOTUSTEL Updater</name>
-  <summary>Manual update checker for VOTUSTEL Linux</summary>
+  <summary>Smart anti-bloat update checker for VOTUSTEL Linux</summary>
   <developer id="org.votustel">
     <name>VOTUSTEL Linux contributors</name>
   </developer>
@@ -14,20 +14,32 @@
   <content_rating type="oars-1.1"/>
   <description>
     <p>
-      VOTUSTEL Updater shows the installed VOTUSTEL version and checks update
-      sources only when the user clicks Check for updates. It tries the GitHub
-      releases API first, then the repository releases Atom feed, then a static
-      update manifest hosted outside GitHub. It shows which source answered.
-      If a newer release has a VOTUSTEL .deb asset, it shows the release notes,
-      downloads that .deb, verifies its SHA-256 against the trusted checksum
-      from that source, and installs only that .deb with the normal desktop
-      package helper.
+      VOTUSTEL Updater shows the installed VOTUSTEL version, checks Ubuntu
+      security updates on every run and leaves installing them to Ubuntu's own
+      updater. Routine VOTUSTEL update checks are paced to at most once every
+      14 days; a manual Check for updates click always checks now. It tries
+      the GitHub releases API first, then the repository releases Atom feed,
+      then a static update manifest hosted outside GitHub, and shows which
+      source answered. If a newer release has a VOTUSTEL .deb asset, it shows
+      the release notes, downloads that .deb, verifies its SHA-256 against the
+      trusted checksum from that source, and installs only that .deb with the
+      normal desktop package helper.
     </p>
     <p>
-      If every source fails, it shows one calm message about rate limits or a
-      blocked network. It has no background service and does not check or
-      install automatically. It does not upgrade Ubuntu packages or change
-      Ubuntu repositories.
+      Internal GPU, chipset, audio, Ethernet and Wi-Fi hardware and the
+      Laptop or Desktop chassis are detected with zero clicks. External and
+      network peripherals are optional choices with Yes/No brand questions on
+      Desktop (Anti-Bloat Mode); Laptop (Mobility Mode) pre-checks them and
+      has an Uncheck Drivers toolbar button. Driver entries are a checklist
+      only: the updater never installs drivers or Ubuntu packages.
+    </p>
+    <p>
+      If the network drops, queued update details stay in
+      ~/.config/votustel/pending_update.json and a one-shot login autostart
+      entry or NetworkManager dispatcher hook resumes them when the network
+      returns. Both exit at once when nothing is pending, so there is no
+      background service and no persistent daemon. If every source fails, the
+      window shows one calm message about rate limits or a blocked network.
     </p>
   </description>
   <launchable type="desktop-id">org.votustel.Updater.desktop</launchable>
@@ -38,6 +50,18 @@
     <binary>votustel-updater</binary>
   </provides>
   <releases>
+    <release version="1.1.0" date="2026-12-27">
+      <description>
+        <p>VOTUSTEL Linux 1.1.0 "Global Roaming" feature update.</p>
+        <ul>
+          <li>Routine VOTUSTEL checks are paced to at most once every 14 days; a manual Check for updates click always checks now.</li>
+          <li>Ubuntu security updates are checked immediately on every run and shown as a warning banner only; the updater never installs Ubuntu packages.</li>
+          <li>Soft, dismissible ISO age reminder when the base image is over 180 days old, read from /etc/votustel-release.</li>
+          <li>Zero-click internal hardware and chassis detection, optional peripheral brand prompts, Laptop (Mobility Mode) pre-checks and a prominent Uncheck Drivers toolbar button.</li>
+          <li>Queued updates resume after login or network reconnect through a one-shot autostart entry and NetworkManager hook, with no background daemon and SHA-256 verified before Install.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.2" date="2026-12-26"/>
   </releases>
 </component>

@@ -14,7 +14,7 @@
     </header>
 
     <h1>VOTUSTEL Network Status</h1>
-    <p class="lede">Real connection details from your computer, layered with five satirical VOTUSTEL network states.</p>
+    <p class="lede">Real connection details from your computer, layered with five satirical VOTUSTEL network states and the optional simulated US Roaming (AT&amp;TT) mode.</p>
     <div class="rule" aria-hidden="true"></div>
 
     <article class="panel">
@@ -26,14 +26,20 @@
       <ul>
         <li><strong>Real data:</strong> interfaces, addresses, routes, Wi-Fi details and NetworkManager state from <code>ip</code>, <code>iw</code>, <code>nmcli</code> and <code>/proc/net/wireless</code>.</li>
         <li><strong>Simulated states:</strong> Connected, Limited connectivity, Maintenance in progress, Unexpected outage and No signal. Every simulated state is labelled <code>SIMULATED - not your real connection</code>.</li>
+        <li><strong>US Roaming (Simulated):</strong> An optional toggle, off by default. Trying to connect shows a <code>(Simulated)</code> tariff dialog for &ldquo;America's Terrible &amp; Trusted Telco (AT&amp;TT)&rdquo;. Accept Tariffs sets the simulated carrier to <code>AT&amp;TT (US Roaming)</code> and enables occasional dismissible Surprise Roaming Fee alerts; Decline Tariffs sets it to <code>VOTUSTEL (No Signal)</code> and starts a quoted 24-hour cooldown stored in <code>~/.config/votustel/roaming.json</code>. The <strong>Reset US Roaming (Simulated)</strong> button clears the cooldown at once. This never changes the real network or system permissions.</li>
       </ul>
 
       <h2>Command line</h2>
       <pre><code>votustel-status
 votustel-status --state outage --save
+votustel-status --roaming-status
+votustel-status --us-roaming
+votustel-status --us-roaming --accept-tariffs
+votustel-status --us-roaming --decline-tariffs
+votustel-status --reset-roaming
 votustel-signal
 votustel-outage</code></pre>
-      <p><code>--save</code> stores the chosen simulated state for the apps and later runs. Real connectivity commands such as <code>ip addr</code> and <code>nmcli device status</code> are unaffected.</p>
+      <p><code>--save</code> stores the chosen simulated state for the apps and later runs. <code>--roaming-status</code> shows the simulated carrier and cooldown; <code>--us-roaming</code> shows the simulation tariff dialog and <code>--accept-tariffs</code> or <code>--decline-tariffs</code> chooses; <code>--reset-roaming</code> clears the simulated cooldown for testing. Real connectivity commands such as <code>ip addr</code> and <code>nmcli device status</code> are unaffected.</p>
 
       <div class="notice">
         <strong>Satire only.</strong> The carrier states are fictional. For real networking, use the Network panel in Settings or the commands above.
@@ -47,7 +53,7 @@ votustel-outage</code></pre>
     </article>
 
     <footer>
-      <span>VOTUSTEL Linux 1.0.2 &ldquo;kit&rdquo;</span>
+      <span>VOTUSTEL Linux 1.1.0 &ldquo;Global Roaming&rdquo;</span>
       <span>Bookmark: VOTUSTEL Network Status</span>
     </footer>
   </main>
