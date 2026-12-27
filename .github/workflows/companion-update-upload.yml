@@ -1,0 +1,55 @@
+name: Upload signed update assets
+on:
+  push:
+    branches:
+      - companion-1.0.0
+    paths:
+      - '.companion-update/ready'
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download verified assets and attach to pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/assets
+          get_tmp() {
+            dl=$(curl -fsSL -A 'Mozilla/5.0' "$1" | grep -oE 'https://tmpfiles.org/dl/[^"]+' | head -1)
+            test -n "$dl"
+            curl -fsSL -A 'Mozilla/5.0' "$dl" -o "$2"
+          }
+          get_tmp 'https://tmpfiles.org/wuAsxWAgQ2dr/votustel-companion-1.0.1-release-nonproduction.apk' /tmp/assets/votustel-companion-1.0.1-release-nonproduction.apk
+          get_tmp 'https://tmpfiles.org/waAaxXASQe1w/votustel-companion-1.0.1-debug.apk' /tmp/assets/votustel-companion-1.0.1-debug.apk
+          get_tmp 'https://tmpfiles.org/wbAJxMAsiTo5/votustel-companion_1.0.1_all.deb' /tmp/assets/votustel-companion_1.0.1_all.deb
+          get_tmp 'https://tmpfiles.org/wwAvxFAtiA59/votustel-update-desktop.json' /tmp/assets/votustel-update-desktop.json
+          get_tmp 'https://tmpfiles.org/wiAUxxAsiCWI/votustel-update-desktop.json.sig' /tmp/assets/votustel-update-desktop.json.sig
+          get_tmp 'https://tmpfiles.org/w0AjxEA0ib7h/votustel-update-android.json' /tmp/assets/votustel-update-android.json
+          get_tmp 'https://tmpfiles.org/wAAtx2AoiVtU/votustel-update-android.json.sig' /tmp/assets/votustel-update-android.json.sig
+          cat > /tmp/assets/SHA256SUMS <<'SUMS'
+          03bcc315c2bc4e68d1a749f647867d0f6e82fbfa4f1ce0e0f909fa4486a6a32d  votustel-companion_1.0.1_all.deb
+          eca8d6c7e6f7b85456f49353e3b972eb3c4561574d8566dafa8441bdee62004c  votustel-companion-1.0.1-debug.apk
+          15e5874c0db3a08f54eeddcd9ead34375f10ab1b54726db2a0066458ea7ca284  votustel-companion-1.0.1-release-nonproduction.apk
+          1397a17e5dfd18e79fb0351f619a622ddf438b0767a7d5dad033f519c823e3c6  votustel-update-desktop.json
+          d3f9046f4c578fd872954fc4b287d4a07ff0df6bffd793b20000e829b8268187  votustel-update-desktop.json.sig
+          e62e0438a3c4b196de1df85316677833dc0595e27b1e65053a75f1c3eedb9219  votustel-update-android.json
+          97e3626b76dfc512cbb4d5e771e32da58d2b502ed7d6f910a68d20537d9ebaad  votustel-update-android.json.sig
+          SUMS
+          (cd /tmp/assets && sha256sum -c SHA256SUMS)
+          upload_asset() {
+            code=$(curl -sS -o /tmp/upload.json -w '%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $3" --data-binary "@$2" "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/499080025/assets?name=$1")
+            echo "Upload $1: HTTP $code"
+            test "$code" = "201"
+          }
+          upload_asset 'votustel-companion_1.0.1_all.deb' /tmp/assets/votustel-companion_1.0.1_all.deb 'application/vnd.debian.binary-package'
+          upload_asset 'votustel-companion-1.0.1-release-nonproduction.apk' /tmp/assets/votustel-companion-1.0.1-release-nonproduction.apk 'application/vnd.android.package-archive'
+          upload_asset 'votustel-companion-1.0.1-debug.apk' /tmp/assets/votustel-companion-1.0.1-debug.apk 'application/vnd.android.package-archive'
+          upload_asset 'votustel-update-desktop.json' /tmp/assets/votustel-update-desktop.json 'application/json'
+          upload_asset 'votustel-update-desktop.json.sig' /tmp/assets/votustel-update-desktop.json.sig 'text/plain'
+          upload_asset 'votustel-update-android.json' /tmp/assets/votustel-update-android.json 'application/json'
+          upload_asset 'votustel-update-android.json.sig' /tmp/assets/votustel-update-android.json.sig 'text/plain'
+          upload_asset 'SHA256SUMS' /tmp/assets/SHA256SUMS 'text/plain'
