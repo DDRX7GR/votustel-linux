@@ -80,7 +80,7 @@ login or network reconnect.
      The manifest has the version, release notes, asset URL and SHA-256 for
      `votustel-desktop`. Both environments serve the current 1.1.0 manifest and
      mirror `votustel-desktop_1.1.0_all.deb` so the fallback does not need
-     GitHub for the download.
+     GitHub for the download; the manifest `asset_url` uses the production host.
 - The window shows which source answered, for example `Answer from GitHub
   releases API.` or `Answer from VOTUSTEL update manifest.`
 - If every source fails, the window shows one calm message: `Could not check
@@ -183,7 +183,7 @@ must be a `votustel-desktop` `.deb`.
   "tag_name": "v1.1.0",
   "name": "VOTUSTEL Linux 1.1.0 \"Global Roaming\"",
   "asset_name": "votustel-desktop_1.1.0_all.deb",
-  "asset_url": "https://votustel-updater-manifest-syg93f-preview.freebuff.site/votustel-desktop_1.1.0_all.deb",
+  "asset_url": "https://votustel-updater-manifest-syg93f.freebuff.site/votustel-desktop_1.1.0_all.deb",
   "size": 2384124,
   "sha256": "78a6a03298cf2c46e6c5e16a0d75d29dcecf05c5a4f91765b4701d22b8a48c21",
   "release_notes": "Release notes shown in the updater."

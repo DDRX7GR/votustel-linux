@@ -369,26 +369,19 @@ Verified in QEMU/KVM:
   `votustel-global-roaming`, `votustel-desktop-kit 1.1.0`, Updater window
   opened showing installed 1.1.0 and **You are up to date**, and UEFI boot
   with OVMF (Secure Boot disabled) to the VOTUSTEL GRUB theme and GNOME live
-  desktop;
-- clean 1.0.1 ISO build inside an Ubuntu 24.04 KVM build VM, including
-  `debootstrap`, apt, chroot setup, `mksquashfs`, signed shim/GRUB ESP and
-  `xorriso`;
-- BIOS boot with the VOTUSTEL GRUB theme and menu;
-- GNOME live desktop with autologin, VOTUSTEL theme, wallpapers, icons and
-  VOTUSTEL apps (app windows, About page and Epiphany start page/bookmarks
-  were launched on the base build of this source; their files and settings
-  were checked on the final ISO);
-- live network, DNS and HTTPS;
-- the desktop installer shortcut opens Calamares on a click;
-- the bundled VOTUSTEL Updater opens, is in the menu and dock favourites, and
-  reports **You are up to date**;
-- Quick Fix shows real network details and restarts networking;
-- Calamares erase-disk install to a virtual disk, reboot from the installed
-  disk, branded GDM login screen, password login, GNOME desktop, Calamares
-  removed, and working installed network, Ubuntu repository update and
-  cleanup behaviour;
-- UEFI boot with OVMF (Secure Boot disabled) on the same boot chain and
-  source: GRUB menu then the GNOME desktop.
+  desktop.
+- 1.0.1 ISO (verified on the 1.0.1 release, not re-run on 1.1.0): clean build
+  including `debootstrap`, apt, chroot setup, `mksquashfs`, signed shim/GRUB
+  ESP and `xorriso`; BIOS boot with the VOTUSTEL GRUB theme and menu; GNOME
+  live desktop with autologin, VOTUSTEL theme, wallpapers, icons and VOTUSTEL
+  apps; live network, DNS and HTTPS; the desktop installer shortcut opens
+  Calamares on a click; the bundled VOTUSTEL Updater opens and reports **You
+  are up to date**; Quick Fix shows real network details and restarts
+  networking; Calamares erase-disk install to a virtual disk, reboot from the
+  installed disk, branded GDM login screen, password login, GNOME desktop,
+  Calamares removed, and working installed network, Ubuntu repository update
+  and cleanup behaviour; UEFI boot with OVMF (Secure Boot disabled) on the
+  same boot chain and source: GRUB menu then the GNOME desktop.
 
 Not verified: Secure Boot enforcement (the ISO carries Ubuntu's signed shim
 and GRUB; the OVMF Secure Boot test setup was inconclusive), graphical
