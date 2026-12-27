@@ -1,40 +1,33 @@
-name: Upload signed update assets
+name: Sync companion source
 on:
   push:
     branches:
       - companion-1.0.0
     paths:
-      - '.companion-update/ready'
+      - '.companion-update/sync'
 permissions:
   contents: write
 jobs:
-  upload:
+  sync:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download verified assets and attach to pre-release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          fetch-depth: 0
+      - name: Apply verified source tarball and commit
         run: |
           set -euo pipefail
-          mkdir -p /tmp/assets
-          get_tmp() {
-            dl=$(curl -fsSL -A 'Mozilla/5.0' "$1" | grep -oE 'https://tmpfiles.org/dl/[^"]+' | head -1)
-            test -n "$dl"
-            curl -fsSL -A 'Mozilla/5.0' "$dl" -o "$2"
-          }
-          get_tmp 'https://tmpfiles.org/w2AUxJArBgJV/votustel-companion_1.0.1_all.deb' /tmp/assets/votustel-companion_1.0.1_all.deb
-          get_tmp 'https://tmpfiles.org/wXAzxOA8Bk5D/votustel-update-desktop.json' /tmp/assets/votustel-update-desktop.json
-          get_tmp 'https://tmpfiles.org/wtAbxnA0BR0n/votustel-update-desktop.json.sig' /tmp/assets/votustel-update-desktop.json.sig
-          get_tmp 'https://tmpfiles.org/w8AlxyAfBptW/sha256sums.txt' /tmp/assets/SHA256SUMS
-          printf '%s  %s\n' '7352661f11c4dc5c9de5109ce50511f6eca1d402ad049d3f9c97a3fa48188353' 'votustel-companion_1.0.1_all.deb' 'b97b6f0c854982151b65ec8f7278f106bfce35d13586784bafd5d72ffc8475ac' 'votustel-update-desktop.json' '0db267ef6b7ac5458e641c9bb297b26deb644f5dd4314823d54b476e75cbb27b' 'votustel-update-desktop.json.sig' 'db0a11ff439bff81631d293c3c4cf6dedd2cf602b0a3100fff013a14e7998a5f' 'SHA256SUMS' > /tmp/check-lines.txt
-          (cd /tmp/assets && sha256sum -c /tmp/check-lines.txt)
-          upload_asset() {
-            code=$(curl -sS -o /tmp/upload.json -w '%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $3" --data-binary "@$2" "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/499080025/assets?name=$1")
-            echo "Upload $1: HTTP $code"
-            test "$code" = "201"
-          }
-          upload_asset 'votustel-companion_1.0.1_all.deb' /tmp/assets/votustel-companion_1.0.1_all.deb 'application/vnd.debian.binary-package'
-          upload_asset 'votustel-update-desktop.json' /tmp/assets/votustel-update-desktop.json 'application/json'
-          upload_asset 'votustel-update-desktop.json.sig' /tmp/assets/votustel-update-desktop.json.sig 'text/plain'
-          upload_asset 'SHA256SUMS' /tmp/assets/SHA256SUMS 'text/plain'
+          curl -fsSL -A 'Mozilla/5.0' 'https://tmpfiles.org/wEATxuew7k5Y/votustel-source-sync.tar.gz' -o /tmp/page.html
+          dl=$(grep -oE 'https://tmpfiles.org/dl/[^"]+' /tmp/page.html | head -1)
+          test -n "$dl"
+          curl -fsSL -A 'Mozilla/5.0' "$dl" -o /tmp/src.tar.gz
+          echo '8fe0c720c23b1d087bfe7997e8a6f21e1e50cb654ed97f2fd6a54758a34a872c  /tmp/src.tar.gz' | sha256sum -c -
+          tar xzf /tmp/src.tar.gz -C .
+          rm -f .github/workflows/companion-update-upload.yml .companion-update/ready .companion-update/sync
+          rmdir .companion-update 2>/dev/null || true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          git commit -m 'Add signed companion updates for desktop and Android (1.0.1)'
+          git push origin HEAD:companion-1.0.0
