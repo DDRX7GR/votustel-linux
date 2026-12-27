@@ -22,6 +22,18 @@ of real Linux networking tools.
 > hobbyists. The humour lives in the branding, the notifications and the
 > clearly labelled simulated network apps.
 
+## Download 1.1.0 (Global Roaming)
+
+- **ISO:** [VOTUSTEL-Linux-1.1.0-amd64.iso](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/VOTUSTEL-Linux-1.1.0-amd64.iso)
+  — about 1.56 GiB (1,670,375,424 bytes), SHA-256
+  `1a0e3daa3396368f12648675e33a6724cc1a8563fa5f4e25cc9cf9f40af7b727`
+- **Desktop package:** [votustel-desktop_1.1.0_all.deb](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/votustel-desktop_1.1.0_all.deb)
+- **Standalone Updater package:** [votustel-updater_1.1.0_all.deb](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/votustel-updater_1.1.0_all.deb)
+  (also in the [updater-v1.1.0 release](https://github.com/DDRX7GR/votustel-linux/releases/tag/updater-v1.1.0))
+- **Checksums:** [SHA256SUMS](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/SHA256SUMS)
+  covers the ISO and both `.deb` files.
+- **Release page:** [VOTUSTEL Linux 1.1.0 (Global Roaming)](https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.1.0)
+
 ## Real vs simulated: what is what
 
 | Part | Type | Notes |
@@ -247,7 +259,8 @@ apps, CLI, icons, wallpaper, shell theme and VOTUSTEL Updater only; it does
 **not** replace Ubuntu identity files, GDM, GRUB or Plymouth.
 
 From 1.0.2 the Updater is inside the desktop package. In 1.1.0 the asset file
-is named `votustel-desktop_1.1.0_all.deb`, but the dpkg package is
+is named [votustel-desktop_1.1.0_all.deb](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/votustel-desktop_1.1.0_all.deb),
+but the dpkg package is
 `votustel-desktop-kit` 1.1.0. Updater 1.0.1 runs `apt-get` with `--no-upgrade`,
 which silently skips a package with the same name as an installed package;
 the `votustel-desktop-kit` package name (introduced in 1.0.2) lets the update
@@ -267,10 +280,11 @@ apt removes only the old VOTUSTEL packages named by Breaks/Replaces.
 The published 1.0.1 ISO and its assets are unchanged. VOTUSTEL Linux 1.0.2 was
 a package-only patch delivered as `votustel-desktop_1.0.2_all.deb` through the
 `v1.0.2` GitHub release; no 1.0.2 ISO was built. VOTUSTEL Linux 1.1.0
-"Global Roaming" is the current feature release:
-<https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.1.0>. It carries
-the ISO, `votustel-desktop_1.1.0_all.deb` and
-`votustel-updater_1.1.0_all.deb`.
+"Global Roaming" is the current feature release: see
+[Download 1.1.0 (Global Roaming)](#download-110-global-roaming) for the ISO,
+`votustel-desktop_1.1.0_all.deb`, `votustel-updater_1.1.0_all.deb` and
+`SHA256SUMS`, or open the
+[v1.1.0 release page](https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.1.0).
 
 ```bash
 scripts/build-deb.sh
@@ -334,9 +348,10 @@ after Calamares removes itself from the target.
 VOTUSTEL Linux 1.1.0 "Global Roaming" adds the simulated US Roaming mode
 (AT&TT), the Support Centre Point Nemo easter egg and the smart anti-bloat
 VOTUSTEL Updater. The release carries `VOTUSTEL-Linux-1.1.0-amd64.iso`,
-`votustel-desktop_1.1.0_all.deb` and `votustel-updater_1.1.0_all.deb`. Exact
-sizes, SHA-256 checksums and test results are in [iso/README.md](iso/README.md)
-and [docs/TESTING.md](docs/TESTING.md). The Python test suite passes 191 tests
+`votustel-desktop_1.1.0_all.deb` and `votustel-updater_1.1.0_all.deb`
+([download links](#download-110-global-roaming)). Exact sizes, SHA-256
+checksums and test results are in [iso/README.md](iso/README.md) and
+[docs/TESTING.md](docs/TESTING.md). The Python test suite passes 191 tests
 with `appstreamcli` 1.0.2 installed, and `appstreamcli validate --no-net
 --no-color --strict` passes on all five metainfo files. The 1.1.0 ISO built in
 an Ubuntu 24.04 LTS KVM build VM and passed a QEMU/KVM boot check (BIOS and

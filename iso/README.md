@@ -12,6 +12,9 @@ egg, the blanket disclaimer, live hostname `votustel-global-roaming` and the
 smart anti-bloat VOTUSTEL Updater). A fresh build produces
 `VOTUSTEL-Linux-1.1.0-amd64.iso`, `votustel-desktop_1.1.0_all.deb`,
 `votustel-dev-cyber_1.1.0_all.deb` and `votustel-updater_1.1.0_all.deb`.
+Download the published files from the
+[VOTUSTEL Linux 1.1.0 download section](../README.md#download-110-global-roaming)
+or the [v1.1.0 release page](https://github.com/DDRX7GR/votustel-linux/releases/tag/v1.1.0).
 
 ## Files produced by a 1.1.0 build
 
@@ -32,14 +35,17 @@ smart anti-bloat VOTUSTEL Updater). A fresh build produces
 
 The final 1.1.0 outputs in this directory are:
 
-- `VOTUSTEL-Linux-1.1.0-amd64.iso` — **1,670,375,424 bytes**, SHA-256
+- [VOTUSTEL-Linux-1.1.0-amd64.iso](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/VOTUSTEL-Linux-1.1.0-amd64.iso)
+  — **1,670,375,424 bytes**, SHA-256
   `1a0e3daa3396368f12648675e33a6724cc1a8563fa5f4e25cc9cf9f40af7b727`
 - `VOTUSTEL-Linux-1.1.0-amd64.iso.sha256` — `sha256sum -c` passes
 - `VOTUSTEL-Linux-1.1.0-amd64.manifest` — 1267 packages, including
   `votustel-desktop-kit 1.1.0`
-- `votustel-desktop_1.1.0_all.deb` — **2,384,124 bytes**, SHA-256
+- [votustel-desktop_1.1.0_all.deb](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/votustel-desktop_1.1.0_all.deb)
+  — **2,384,124 bytes**, SHA-256
   `78a6a03298cf2c46e6c5e16a0d75d29dcecf05c5a4f91765b4701d22b8a48c21`
-- `votustel-updater_1.1.0_all.deb` — **56,068 bytes**, SHA-256
+- [votustel-updater_1.1.0_all.deb](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/votustel-updater_1.1.0_all.deb)
+  — **56,068 bytes**, SHA-256
   `7ffeaebf570b0945f6aaf6e02028974531fb780869be543bb931650ce6a6118f`
 - `votustel-dev-cyber_1.1.0_all.deb` — **2,618 bytes**, SHA-256
   `447434fbeefb8937a28f194ff409649c51e4a994ce3e147dd83adb25c9eab366`
@@ -59,9 +65,13 @@ live desktop. Evidence is in `build/vm/110-evidence/`; see
 
 The three `.deb` files are separate, unsigned packages built by
 `scripts/build-deb.sh` from the same source; they are not needed to boot or
-install the ISO. The published 1.1.0 release assets are the ISO,
-`votustel-desktop_1.1.0_all.deb`, `votustel-updater_1.1.0_all.deb` and a
-`SHA256SUMS` file listing those three files.
+install the ISO. The published 1.1.0 release assets are the
+[VOTUSTEL-Linux-1.1.0-amd64.iso](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/VOTUSTEL-Linux-1.1.0-amd64.iso),
+[votustel-desktop_1.1.0_all.deb](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/votustel-desktop_1.1.0_all.deb),
+[votustel-updater_1.1.0_all.deb](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/votustel-updater_1.1.0_all.deb)
+(also in the [updater-v1.1.0 release](https://github.com/DDRX7GR/votustel-linux/releases/tag/updater-v1.1.0))
+and a [SHA256SUMS](https://github.com/DDRX7GR/votustel-linux/releases/download/v1.1.0/SHA256SUMS)
+file listing those three files.
 
 Do not commit ISO or `.deb` binaries to this repository.
 
