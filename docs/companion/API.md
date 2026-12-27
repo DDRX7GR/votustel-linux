@@ -16,7 +16,7 @@ This is the shared local API used by the Android app over both transports. Reque
 | Allow-listed settings | Yes | Yes |
 | Messages and events | Yes | Yes |
 | Update status | Yes | Yes |
-| Update check / transfer / install | Yes (disabled until a real signed setup exists) | Refused with `wifi_required` |
+| Update check / transfer / install | Yes (signed release feed, pinned Ed25519 key) | Refused with `wifi_required` |
 
 Both transports call `CompanionService.handle()` on the desktop. Bluetooth is not treated as a high-bandwidth replacement for Wi-Fi.
 
@@ -211,31 +211,40 @@ Returns `status` (`pending_desktop_approval`, `applied`, `not_applied`, `rejecte
 
 ### `GET /v1/updates/status`
 
-Returns `installed_version`, `installed_version_source`, `available_version`, `state`, `can_check`, `can_install`, `reason`, `supported_package`, `requires_desktop_approval`.
+Returns `installed_version` (from `dpkg-query votustel-companion`, or the built-in companion version `1.0.0` when the package is not installed), `installed_version_source`, `available_version`, `state`, `can_check`, `can_install`, `reason`, `feed_url`, `trusted_key_fingerprint`, `supported_package`, `requires_desktop_approval`, `last_checked_at`, and, when an update is pending, `file_name`, `size`, `sha256`, `min_version` and `release_notes_url`.
 
-In this release the state is `disabled_unsigned_updates`, `can_check` and `can_install` are false, and `reason` says that a trusted Ed25519 update signing key and signed manifest must be published first. `available_version` is null.
+States: `ready` (no check has run or the last check was cleared), `available` (a verified newer update is ready to install), `installed` (the last start succeeded) and `error` (the last check or start failed; `reason` is the plain error). `can_check` is true. `can_install` is true only in `available`.
 
 ### `POST /v1/updates/check` and `POST /v1/updates/start`
 
-Bluetooth receives `403 wifi_required`. HTTPS currently receives `403 update_signing_not_configured` because `/etc/votustel/update-signing-key.pub` does not exist. No download or installation happens.
+Bluetooth receives `403 wifi_required`. HTTPS reads the GitHub releases feed, downloads the signed desktop manifest and signature and verifies them with the pinned Ed25519 key. A newer valid manifest returns `200` with `state: "available"` and `can_install: true`. Older or same versions return `409 downgrade_blocked`; a minimum-version failure returns `409 update_min_version`.
 
-#### Future signed update format
+`start` repeats the check, downloads the `.deb` from the signed URL, checks its size and SHA-256, inspects it with `dpkg-deb` (package name `votustel-companion`, matching version, only `./usr/...` paths, contains `usr/bin/votustel-companiond`), then runs `pkexec apt-get install -y --no-install-recommends <verified local .deb>`. Only that local companion package is passed to apt. Success returns `state: "installed"`. If any check fails, or pkexec or apt is missing, the request returns a `409` with a plain error and nothing is installed.
 
-The trusted public key will be root-owned, regular, not group/world writable, at `/etc/votustel/update-signing-key.pub` in Ed25519 PEM or OpenSSH public-key format. No key is shipped now.
+Error codes: `update_feed_unreachable`, `update_feed_invalid`, `update_feed_too_large`, `update_manifest_missing`, `manifest_signature_invalid`, `manifest_invalid`, `update_key_invalid`, `downgrade_blocked`, `update_min_version`, `update_size_mismatch`, `update_hash_mismatch`, `update_file_unreadable`, `package_check_unavailable`, `package_invalid`, `installer_unavailable`, `install_failed`.
 
-A manifest is exact UTF-8 JSON bytes, signed with Ed25519 over those exact bytes. The detached signature is raw 64-byte Ed25519 signature bytes, base64 encoded:
+#### Signed update feed and manifest format
+
+Feed: `https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30` (all releases, including pre-releases). Each release lists assets. The desktop looks for `votustel-update-desktop.json` and `votustel-update-desktop.json.sig`; the Android app looks for `votustel-update-android.json` and `votustel-update-android.json.sig`. The signature is the raw 64-byte Ed25519 signature over the exact manifest bytes, base64 encoded. The pinned public key hex is `1963de1d9c42c2dc293a18d7cbf6338491eff374e2179fca7d40d1ac51836c91` (file `apps/votustel_companion/update-signing-key.pub`; same constant in Android `UpdateVerifier.kt`).
 
 ```json
 {
   "schema": 1,
-  "version": "1.0.3",
-  "package_name": "votustel-desktop_1.0.3_all.deb",
+  "platform": "desktop",
+  "version": "1.0.1",
+  "package_name": "votustel-companion",
+  "file_name": "votustel-companion_1.0.1_all.deb",
+  "size": 58142,
   "sha256": "64 lowercase hex characters",
-  "url": "https://..."
+  "min_version": "1.0.0",
+  "url": "https://github.com/DDRX7GR/votustel-linux/releases/download/<tag>/<file_name>",
+  "release_notes_url": "https://github.com/DDRX7GR/votustel-linux/releases/tag/<tag>"
 }
 ```
 
-Checks in `updates.py`: signature, schema 1, numeric version newer than installed, package name matching `votustel-desktop_<version>_all.deb`, 64-character lowercase SHA-256, HTTPS URL, and SHA-256 of the staged file. `start()` remains unimplemented after key loading, so even with a key it fails closed with `update_source_not_configured` until a signed source and installer path are added and tested. Any future install must use the existing local administrator prompt. Never add an unsigned fallback.
+Android manifests use `"platform": "android"`, add `"version_code": 2`, use `"package_name": "org.votustel.companion"` and an APK `file_name`. Both sides check: Ed25519 signature, schema 1, platform, numeric version, `min_version` not newer than the version, package name, safe file name, positive size with an upper bound, 64-character lowercase SHA-256, and HTTPS URLs under the `DDRX7GR/votustel-linux` release paths. The desktop also requires `package_name == "votustel-companion"` and the matching `votustel-companion_<version>_all.deb` file name. Android requires the installed application package to match `package_name` and compares `version_code` and version name before download. Never add an unsigned fallback.
+
+Sign a manifest with `scripts/sign-update-manifest.py --key <private key> --manifest <template.json> --package <package file> --out <votustel-update-desktop.json>`.
 
 ### `GET /v1/messages`
 
@@ -252,7 +261,7 @@ Event types:
 - `device_paired`, `device_revoked`
 - `setting_change` — change finished on the desktop
 - `message` — new desktop message, with the full message object
-- `update_available` — reserved for a future signed update source
+- `update_available` — reserved; the desktop update check returns its state in the HTTP response and does not emit this event
 
 Events are kept in memory (last 300). Messages persist in `state.json`.
 
@@ -264,4 +273,6 @@ Unix stream socket, one JSON line request and one JSON line response. Directory 
 
 - Identity key, TLS key, state: `~/.config/votustel/companion/` (directory 0700, files 0600; TLS certificate 0644).
 - Admin socket: `$XDG_RUNTIME_DIR/votustel-companion/admin.sock`, fallback `/tmp/votustel-companion-<uid>/admin.sock` with a 0700 directory.
-- Trusted update key: `/etc/votustel/update-signing-key.pub` (absent by design).
+- Pinned update signing key: `apps/votustel_companion/update-signing-key.pub` (public key only; private key stays outside the repository).
+- Downloaded verified package: private 0700 `votustel-update-*` folder under the system temp directory, file mode 0600.
+- Standalone package: dpkg `votustel-companion` installs files under `/usr/lib/votustel-companion/`, commands in `/usr/bin/` and the user unit in `/usr/lib/systemd/user/`.

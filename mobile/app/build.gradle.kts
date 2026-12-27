@@ -32,10 +32,10 @@ android {
         applicationId = "org.votustel.companion"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         buildConfigField("String", "SIGNING_LABEL", "\"non-production signed build\"")
-        buildConfigField("String", "UPDATE_KEY_NOTE", "\"Update installs stay disabled until Ohe publishes a real Ed25519 public key and a signed manifest.\"")
+        buildConfigField("String", "UPDATE_KEY_NOTE", "\"Updates use the pinned Ed25519 update key and the signed VOTUSTEL release feed.\"")
     }
 
     buildTypes {

@@ -9,7 +9,7 @@ The companion has two local trust boundaries:
 1. The phone and the desktop on the same LAN or within Bluetooth range.
 2. A local desktop user and the privileged actions that user can approve.
 
-There is no server on the public internet, no account service, no cloud relay and no remote desktop. The only outbound internet access would be a future signed update source; update installation is disabled in this release.
+There is no server on the public internet, no account service, no cloud relay and no remote desktop. The only outbound internet access is an update check: HTTPS to the GitHub releases API and to release assets under `github.com/DDRX7GR/votustel-linux/releases/download/`. No other host is accepted by the manifest checks.
 
 ## Keys, pairing and login
 
@@ -48,10 +48,15 @@ There is no server on the public internet, no account service, no cloud relay an
 
 ## Updates and supply chain
 
-- Update installation is **disabled**. No trusted Ed25519 public key is present and no signed manifest exists. The app does not invent or bundle a key, and the screen says why.
-- The future verification path requires a root-owned, non-group/world-writable public key at `/etc/votustel/update-signing-key.pub`, an Ed25519 signature over the exact manifest bytes, schema 1, a VOTUSTEL desktop package name, a newer version, an HTTPS URL and a matching SHA-256 of the update file.
-- `UpdateManager.start()` currently fails closed even when a key exists until a real signed source and install flow are implemented and tested.
-- The existing VOTUSTEL Updater application and stable release assets were not changed.
+- **Pinned update key:** both sides pin one Ed25519 public key. The desktop keeps it in `apps/votustel_companion/update-signing-key.pub`; the Android app keeps the same hex in `UpdateVerifier.kt`. The private key is stored outside the repository (currently `/workspace/chats/12bb828b05beacff6b89f491/signing/votustel-update-signing-key.ed25519`, mode 0600) and is excluded by `.gitignore`. The Android release APK signing key is separate and was not changed.
+- **Feed:** the desktop reads the GitHub releases feed `https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30`. The Android app reads the same feed directly. Both accept only `https://` URLs and verify the detached Ed25519 signature over the exact manifest bytes with the pinned key before trusting any field.
+- **Manifest checks:** schema 1, platform, numeric version, minimum version, package name, safe file name, positive size with an upper bound, 64-character lowercase SHA-256, and release URLs under `https://github.com/DDRX7GR/votustel-linux/releases/`. Desktop manifests must name `votustel-companion` and `votustel-companion_<version>_all.deb`; Android manifests must name the installed application package and contain the version in the APK file name.
+- **Download checks:** the downloaded file must match the signed size and SHA-256. The desktop then inspects the `.deb` with `dpkg-deb`: package name must be `votustel-companion`, version must match the manifest, every member path must be under `./usr/`, and `usr/bin/votustel-companiond` must be present.
+- **Refusals:** older versions and the same version are refused (`downgrade_blocked`). A failed signature, size, hash, package name, version or path check refuses the update with a plain message and installs nothing. An unreachable feed is reported plainly.
+- **Desktop install:** `pkexec apt-get install -y --no-install-recommends <verified local .deb>`. Only that one verified local companion package is named. No Ubuntu package, repository refresh or system upgrade is requested. The user approves the administrator prompt on the desktop.
+- **Android install:** Android does not allow silent APK installs. The app verifies the manifest signature, package name, version code, minimum version, size and SHA-256, then opens a `PackageInstaller` session. Android shows its own installer confirmation and the user must approve it. An in-place update also requires the same APK signing key as the installed app; this non-production release uses the existing non-production key, so replacing that key requires uninstalling the old app first.
+- **Stable VOTUSTEL Updater:** the existing VOTUSTEL Updater application, its stable v1.0.x releases and the stable Updater feed were not changed.
+- **Private key handling:** never commit the private update key, the APK keystore or passwords. To replace the update key, follow the steps in `docs/companion/README.md`.
 
 ## Android permissions and data minimisation
 

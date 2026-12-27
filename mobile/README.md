@@ -11,7 +11,7 @@ This is the required notice. It also appears in the app's About screen.
 - A native Kotlin and Jetpack Compose Android app (Android 10 / API 29 or newer).
 - Ten screens: Dashboard, Device discovery, Connected computer, System information, Settings management, Update management, Messages and notifications, Paired devices, App settings, and About VOTUSTEL.
 - Bluetooth Classic and Wi-Fi/LAN connectivity to the desktop service in `apps/votustel_companion/`.
-- Local-only discovery, pairing and authentication. There is no cloud relay, internet discovery, remote desktop or public-internet access.
+- Local-only discovery, pairing and authentication. There is no cloud relay, internet discovery, remote desktop or public-internet access. The only internet access is the signed app-update check against the VOTUSTEL GitHub release feed.
 
 This is a real app with real local transports, cryptography, file/Keystore use and API calls. It is not a WebView or a static mock-up.
 
@@ -50,13 +50,15 @@ Both APKs in `mobile/dist/` were built here and checked with `apksigner verify` 
 
 | File | Size (bytes) | SHA-256 |
 |---|---:|---|
-| `dist/votustel-companion-1.0.0-debug.apk` | 57,490,304 | `4c0f1404e7500b08db62ef902d589ef78626d0c5611071fc316b0acbe54d452f` |
-| `dist/votustel-companion-1.0.0-release-nonproduction.apk` | 41,972,379 | `c1015aac28b83d75da0a7b053c11fd5c5bdc513f6d71761377c71d1e7bdccae8` |
+| `dist/votustel-companion-1.0.1-debug.apk` | 57,539,492 | `eca8d6c7e6f7b85456f49353e3b972eb3c4561574d8566dafa8441bdee62004c` |
+| `dist/votustel-companion-1.0.1-release-nonproduction.apk` | 42,021,563 | `15e5874c0db3a08f54eeddcd9ead34375f10ab1b54726db2a0066458ea7ca284` |
+
+The same two APKs and manifests are uploaded to the pre-release `companion-update-1.0.0` at <https://github.com/DDRX7GR/votustel-linux/releases/tag/companion-update-1.0.0>. The older `companion-1.0.0-nonproduction` pre-release and the stable v1.0.x releases are unchanged.
 
 `dist/SHA256SUMS` repeats these hashes.
 
 - Package: `org.votustel.companion` (debug uses `org.votustel.companion.debug`)
-- Version: 1.0.0 (versionCode 1)
+- Version: 1.0.1 (versionCode 2)
 - Minimum Android: 10 (API 29)
 - Target Android: 15 (API 35)
 - Release certificate subject: `CN=VOTUSTEL Companion NON-PRODUCTION, O=VOTUSTEL fan project, C=AU`
@@ -99,34 +101,36 @@ Never commit `keystore.properties`, the keystore, or the passwords. The reposito
 - Desktop messages sent with `votustel-companion notify "text"` appear in Messages and can raise Android notifications while connected.
 - A foreground service keeps event polling alive while connected, where Android permits it.
 
-### Updates are deliberately disabled
+### Updates are enabled (signed release feed)
 
-Update management is implemented as a disabled, honest path. The desktop service does not contain a trusted Ed25519 update key, and no signed manifest is published yet.
+The Update management screen works without a connected desktop for the Android app section, and shows the desktop update state when connected. The Android app checks the same signed feed directly, so a desktop connection is not required for an app update.
 
-- The Update management screen shows the installed version and a clear statement that installation is disabled.
-- "Check for updates" and "Start supported update" are disabled.
-- The API refuses update operations with `update_signing_not_configured`.
-- No fake download or install progress is shown.
-- A future real key must be placed at the system-owned path `/etc/votustel/update-signing-key.pub`. A future signed manifest format and verification helpers exist in `apps/votustel_companion/updates.py`.
-
-Do not add a key to this repository or invent one to make the button work.
+- The app pins the Ed25519 update public key `1963de1d9c42c2dc293a18d7cbf6338491eff374e2179fca7d40d1ac51836c91` as a constant in `security/UpdateVerifier.kt`. The private key is outside the repository and is not committed.
+- Feed: `https://api.github.com/repos/DDRX7GR/votustel-linux/releases?per_page=30`. The app reads `votustel-update-android.json` and `votustel-update-android.json.sig` from the newest release that has them (currently pre-release `companion-update-1.0.0`).
+- Verification: Ed25519 signature over the exact manifest bytes, schema 1, platform `android`, package name matches the installed app, file name is the versioned APK, size and SHA-256 match the downloaded APK, HTTPS URLs are under the `DDRX7GR/votustel-linux` release paths. Same version and older versions are refused (`not newer than the installed version`) and nothing is downloaded.
+- Install: Android does not allow an app to install an APK silently. After the checks pass, the app opens a `PackageInstaller` session and Android shows its own installer prompt. The UI says this plainly and never shows fake progress. The `REQUEST_INSTALL_PACKAGES` permission lets the system prompt appear; the user still confirms the install.
+- In-place update needs the same APK signing key as the installed app. This release is signed with the same non-production key as 1.0.0 (certificate SHA-256 `b71a0cbdca6c3c61b0088dd984ee8b3077f2e7bd49e8eab55d3932baf22056e3`), so 1.0.0 to 1.0.1 can update in place after the user allows installs and confirms. Changing to a different signing key later requires uninstalling the old app first. Debug and release builds use different keys and cannot replace each other.
+- The published 1.0.0 APK predates this screen and has no update check. Install 1.0.1 once manually; later versions can use the in-app update path.
+- Sign a manifest with `scripts/sign-update-manifest.py` (repository root). To replace the update key, follow `docs/companion/README.md`; the same new public key hex must go into `update-signing-key.pub`, `updates.py` and `UpdateVerifier.kt`, and the APK and manifests must be rebuilt and re-signed.
+- Desktop companion updates through the app need a paired desktop; the desktop verifies the feed itself and uses `pkexec` for its own install.
 
 ## Permissions
 
 | Permission | Why |
 |---|---|
-| `INTERNET`, `ACCESS_NETWORK_STATE` | HTTPS to a paired desktop on the local network |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | HTTPS to a paired desktop on the local network, and the signed app-update check to the GitHub release feed |
 | `ACCESS_WIFI_STATE` | Read the phone's real Wi-Fi RSSI and link speed for quality display |
 | `CHANGE_WIFI_MULTICAST_STATE` | Reserved for local multicast discovery |
 | `BLUETOOTH` / `BLUETOOTH_ADMIN` (Android 10-11) | Bluetooth discovery and RFCOMM |
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` (Android 10-11 only) | Android requires location for Bluetooth discovery; both are requested together |
 | `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` (Android 12+) | Bluetooth discovery and RFCOMM; scan uses `neverForLocation` |
 | `POST_NOTIFICATIONS` (Android 13+) | Desktop message and connection notifications |
+| `REQUEST_INSTALL_PACKAGES` | Lets Android show its installer prompt for a verified downloaded APK; the app never installs silently |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Visible foreground service while connected |
 
 The app does not request notifications access, contacts, storage, camera, microphone, location on Android 12+, or phone-state permissions. It does not collect analytics, accounts, payments or advertising identifiers.
 
-## Tests, lint and emulator check
+## Tests, lint and emulator checks
 
 ```bash
 # From mobile/
@@ -134,13 +138,15 @@ The app does not request notifications access, contacts, storage, camera, microp
 ./gradlew lintRelease
 
 # Desktop tests (from repository root, with pytest and cryptography)
-python3 -m pytest -q tests/test_companion.py
+python3 -m pytest -q tests/test_updates.py tests/test_companion.py
 ```
 
-- **Android JVM tests:** 4 passed. They cover canonical JSON, pairing-code parity with the desktop, RFC 5869 HKDF output and ECDH key agreement.
-- **Desktop companion tests:** 21 passed. They cover cryptography, TLS, pairing, login, revocation, settings, updates-disabled, events, message delivery and encrypted Bluetooth framing.
-- **Release lint:** `lintRelease` and release lint-vital are enabled. They pass with **0 errors and 6 warnings**. All six warnings are `GradleDependency` notices that newer AndroidX versions exist; the pinned versions are intentional. Reports are in `dist/lint-report/` (`lint-results-release.html`, `.xml`, `.txt`).
-- **Emulator launch check:** an Android 15 (API 35, x86_64) emulator ran headless with KVM. The debug APK installed, the activity launched and resumed, the process stayed alive, and logcat showed no fatal exception. The Dashboard screenshot was viewed and showed the VOTUSTEL theme, **Disconnected**, and the Discover computers button. This checks only that the app opens on the emulator; it is not a real-phone test.
+- **Android JVM tests:** 8 passed (`CompanionCryptoTest` 4, `UpdateVerifierTest` 4). Update tests cover an RFC 8032 Ed25519 vector, a real manifest signed with the project key, tampered manifest bytes and a malformed signature.
+- **Desktop companion and update tests:** 36 passed. They cover cryptography, TLS, pairing, login, revocation, settings, messages, Bluetooth framing, valid signed update, bad signature, tampered bytes, wrong hash, wrong size, downgrade blocked, same version blocked, unreachable feed, missing manifest, wrong package and installer failure.
+- **Full Python suite:** 159 passed, 1 failed. The failure is the pre-existing `tests/test_metainfo.py::test_appstreamcli_validate_passes_for_every_metainfo_file` because `appstreamcli` is not installed on this machine. It is unrelated and was not hidden.
+- **APK build:** `./gradlew --no-daemon clean assembleDebug assembleRelease --offline` passed in about 2 minutes 49 seconds. `apksigner verify` confirms the release APK with the same non-production certificate. `aapt dump badging` shows versionName `1.0.1`, versionCode `2`.
+- **Emulator end-to-end update (API 35):** the published 1.0.0 APK has no update screen, so a local test APK built from the new code with versionCode 1 / versionName 1.0.0, signed with the same non-production release key, was installed. Update management found the signed 1.0.1 manifest from the live release, downloaded and verified the APK (size 40.1 MB, SHA-256 prefix `15e5874c0db3a08f`), handed it to Android's installer (`Do you want to update this app?`), and after UPDATE installed version 1.0.1 (versionCode 2). A second check refused with "The offered app update 1.0.1 is not newer than the installed version 1.0.1. Nothing was downloaded." Screenshots are in the workspace `screenshots/update-e2e/`.
+- **Linux VM end-to-end (desktop service):** from baseline 1.0.0 the live `update-check` reported 1.0.1 available (58142 bytes, SHA-256 `7352661f...`). `update-install` downloaded and verified the `.deb`, then refused with `installer_unavailable` because `pkexec` is absent in the minimal VM. The release `.deb` was then downloaded from GitHub, its SHA-256 checked, installed with `apt-get install`, the service restarted and reported installed 1.0.1; a second check refused the same version (`downgrade_blocked`).
 
 See `docs/companion/TESTING.md` for what was and was not tested.
 
@@ -156,7 +162,7 @@ See `docs/companion/TESTING.md` for what was and was not tested.
 
 ## Untested on real hardware
 
-The following were **not** tested here: any physical Android phone, Android Bluetooth pairing or RFCOMM, BlueZ profile registration, mDNS on a real LAN, Wi-Fi certificate pinning against a phone, real background/Doze behaviour, hypervisor Bluetooth passthrough, or any VM network mode. The debug app was launched once on an emulator and the Dashboard was viewed, but the other screens, dialogs, discovery, pairing and connection flows were not clicked through on a device. See `docs/companion/TESTING.md` and `docs/companion/VM-COMPATIBILITY.md`.
+The following were **not** tested here: any physical Android phone, a phone's real installer prompt, Android Bluetooth pairing or RFCOMM, BlueZ profile registration, mDNS on a real LAN, Wi-Fi certificate pinning against a phone, real background/Doze behaviour, hypervisor Bluetooth passthrough, or any VM network mode. The update flow was exercised on an API 35 emulator with a local test build; desktop update install was verified in the VM but its real `pkexec` administrator prompt could not run there because `pkexec` is not installed. Desktop-to-app update reporting over a real Wi-Fi pairing was not exercised. See `docs/companion/TESTING.md` and `docs/companion/VM-COMPATIBILITY.md`.
 
 ## Licence and notices
 

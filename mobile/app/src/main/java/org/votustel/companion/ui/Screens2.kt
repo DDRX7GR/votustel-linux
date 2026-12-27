@@ -229,18 +229,27 @@ fun SettingsScreen(repo: CompanionRepository) {
     }
 }
 
+private fun formatUpdateSize(bytes: Long?): String {
+    if (bytes == null) return "Not available"
+    return if (bytes >= 1_048_576L) String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
+    else String.format(Locale.US, "%.0f KB", bytes / 1024.0)
+}
+
 @Composable
 fun UpdatesScreen(repo: CompanionRepository) {
     val conn by repo.connection.collectAsStateWithLifecycle()
     val updates by repo.updates.collectAsStateWithLifecycle()
+    val appUpdate by repo.appUpdate.collectAsStateWithLifecycle()
     val run = rememberActionRunner(repo)
+    val uriHandler = LocalUriHandler.current
     val connected = conn.status == ConnectionStatus.CONNECTED
     val wifi = connected && conn.transport == TransportKind.WIFI
     ScreenScroll {
         SectionCard {
-            Text("VOTUSTEL LINUX UPDATES", color = VotustelGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            Text("This manages updates for the paired VOTUSTEL Linux computer. It does not update this Android app.", color = InkMuted, fontSize = 13.sp, lineHeight = 18.sp)
-            if (!connected) Text("Not connected. Update state cannot be read from the desktop.", color = InkLight)
+            Text("VOTUSTEL LINUX COMPANION UPDATES", color = VotustelGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Text("This manages updates for the paired VOTUSTEL Linux computer. It does not update this Android app. The Android app update section is below.", color = InkMuted, fontSize = 13.sp, lineHeight = 18.sp)
+            Text("Every update comes from the VOTUSTEL GitHub release feed. The desktop pins an Ed25519 update key and checks the manifest signature, package size, SHA-256 and package name before it asks for desktop administrator approval.", color = InkMuted, fontSize = 13.sp, lineHeight = 18.sp)
+            if (!connected) Text("Not connected. Desktop update state cannot be read from the desktop. The app update check below works without a desktop connection.", color = InkLight, fontSize = 14.sp, lineHeight = 20.sp)
         }
         val info = updates
         if (connected && info == null) {
@@ -249,46 +258,80 @@ fun UpdatesScreen(repo: CompanionRepository) {
         info?.let { u ->
             val canCheck = u.optBoolean("can_check", false)
             val canInstall = u.optBoolean("can_install", false)
-            val disabled = u.optString("state") == "disabled_unsigned_updates"
+            val state = u.optString("state")
+            val keyFingerprint = u.optString("trusted_key_fingerprint")
             SectionCard {
-                Text("VERSIONS", color = VotustelGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                LabelValue("Installed VOTUSTEL Linux", u.optString("installed_version").ifBlank { "Unknown" })
-                LabelValue("Available version", u.optString("available_version").ifBlank { "None announced" })
-                LabelValue("Supported package", u.optString("supported_package").ifBlank { "votustel-desktop_<version>_all.deb" })
+                Text("DESKTOP COMPANION", color = VotustelGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                LabelValue("Installed companion", u.optString("installed_version").ifBlank { "Unknown" })
+                LabelValue("Available version", u.optString("available_version").ifBlank { "None offered" })
+                LabelValue("State", state.ifBlank { "ready" })
+                LabelValue("Package", u.optString("file_name").ifBlank { "votustel-companion_<version>_all.deb" })
+                optLongOrNull(u, "size")?.let { LabelValue("Package size", formatUpdateSize(it)) }
+                u.optString("sha256").takeIf { it.isNotBlank() }?.let { LabelValue("SHA-256", it.take(16) + "...") }
+                if (keyFingerprint.isNotBlank()) LabelValue("Trusted update key", keyFingerprint.take(16) + "...")
                 LabelValue("Desktop approval", if (u.optBoolean("requires_desktop_approval", true)) "Required" else "Not required")
             }
             SectionCard {
-                Text("UPDATE INSTALLATION", color = if (disabled) VotustelWarn else VotustelGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text(if (disabled) "Update installation is disabled" else "Signed update verification is configured", color = InkLight, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text(u.optString("reason").ifBlank { "No trusted update signing key is installed. No update can run." }, color = InkLight, fontSize = 14.sp, lineHeight = 20.sp)
-                HorizontalDivider(color = NavyMid, modifier = Modifier.padding(vertical = 4.dp))
-                Text("Security rule: the desktop accepts only a manifest signed by the trusted Ed25519 key, with a newer VOTUSTEL package name and a matching SHA-256 file hash. It installs through the local administrator prompt. It never installs an unverified or unsigned update.", color = InkMuted, fontSize = 13.sp, lineHeight = 18.sp)
-                Text("No trusted key is built into this app or this release. Update installs stay disabled until Ohe publishes a real Ed25519 public key and a signed manifest.", color = InkMuted, fontSize = 13.sp, lineHeight = 18.sp)
-            }
-            if (connected && !wifi) {
-                SectionCard {
-                    Text("WI-FI/LAN REQUIRED", color = VotustelWarn, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                    Text("Bluetooth cannot carry update checks or update transfers. Connect to this computer over Wi-Fi/LAN for update operations.", color = InkLight, fontSize = 14.sp, lineHeight = 20.sp)
+                Text("DESKTOP UPDATE PATH", color = VotustelGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(u.optString("reason").ifBlank { "Press Check for desktop updates to read the signed release feed." }, color = if (state == "error") VotustelWarn else InkLight, fontSize = 14.sp, lineHeight = 20.sp)
+                val notes = u.optString("release_notes_url")
+                if (notes.isNotBlank()) {
+                    OutlinedButton(onClick = { uriHandler.openUri(notes) }, modifier = Modifier.fillMaxWidth()) { Text("Open desktop release notes") }
                 }
-            }
-            SectionCard {
-                Text("PROGRESS", color = VotustelGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text("No update transfer or installation is running.", color = InkLight, fontSize = 14.sp)
-                Text("Download progress and install progress appear here only during a real, verified update. This release has no enabled update source, so it shows no fake progress.", color = InkMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                if (connected && !wifi) {
+                    Text("Bluetooth cannot carry update checks or update transfers. Connect to this computer over Wi-Fi/LAN for desktop updates.", color = VotustelWarn, fontSize = 13.sp, lineHeight = 18.sp)
+                }
                 Button(
                     onClick = { run { repo.checkUpdates() } },
                     enabled = connected && wifi && canCheck,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Check for updates") }
+                ) { Text("Check for desktop updates") }
                 OutlinedButton(
                     onClick = { run { repo.startSupportedUpdate() } },
                     enabled = connected && wifi && canInstall,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Start supported update") }
-                if (!canCheck) {
-                    Text("Check for updates is disabled because no trusted Ed25519 update signing key is installed on the desktop.", color = VotustelWarn, fontSize = 12.sp, lineHeight = 17.sp)
+                ) { Text("Download, verify and install on desktop") }
+                when (state) {
+                    "available" -> Text("Verified signed update ready. The desktop asks for administrator approval and installs only the VOTUSTEL companion package.", color = InkMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    "installed" -> Text("The signed desktop update was installed. Restart the desktop service to use it.", color = InkMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    else -> Text("No desktop update transfer or installation is running.", color = InkMuted, fontSize = 12.sp, lineHeight = 17.sp)
                 }
             }
+        }
+        SectionCard {
+            Text("THIS ANDROID APP", color = VotustelGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            LabelValue("Installed app", "${BuildConfig.VERSION_NAME} (version code ${BuildConfig.VERSION_CODE})")
+            LabelValue("Signing", BuildConfig.SIGNING_LABEL)
+            val a = appUpdate
+            if (a == null) {
+                Text("No app update check has run yet. This check reads the same signed VOTUSTEL GitHub release feed directly from the phone. It does not need a desktop connection.", color = InkMuted, fontSize = 13.sp, lineHeight = 18.sp)
+            } else {
+                val aState = a.optString("state")
+                if (a.optString("available_version").isNotBlank()) {
+                    LabelValue("Available app", "${a.optString("available_version")} (version code ${a.optInt("version_code")})")
+                    LabelValue("APK file", a.optString("file_name"))
+                    LabelValue("APK size", formatUpdateSize(optLongOrNull(a, "size")))
+                    LabelValue("SHA-256", a.optString("sha256").take(16) + "...")
+                }
+                Text(a.optString("message").ifBlank { "Press Check for app update." }, color = if (aState == "error") VotustelWarn else InkLight, fontSize = 14.sp, lineHeight = 20.sp)
+                val appNotes = a.optString("release_notes_url")
+                if (appNotes.isNotBlank()) {
+                    OutlinedButton(onClick = { uriHandler.openUri(appNotes) }, modifier = Modifier.fillMaxWidth()) { Text("Open app release notes") }
+                }
+            }
+            val busy = appUpdate?.optString("state") in listOf("checking", "downloading")
+            Button(onClick = { run { repo.checkAppUpdate() } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Check for app update") }
+            val current = appUpdate?.optString("state") ?: ""
+            if (current == "available") {
+                Button(onClick = { run { repo.downloadAppUpdate() } }, modifier = Modifier.fillMaxWidth()) { Text("Download and verify APK") }
+            }
+            if (current in listOf("ready_to_install", "permission_required", "installer_prompt")) {
+                OutlinedButton(onClick = { repo.installAppUpdate() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (current == "permission_required") "Open install permission again" else "Install verified APK")
+                }
+            }
+            HorizontalDivider(color = NavyMid, modifier = Modifier.padding(vertical = 4.dp))
+            Text("Android does not allow an app to install an APK silently. After the Ed25519 signature, size and SHA-256 checks pass, this app hands the file to Android's own installer and you must confirm it. An in-place update also needs the same APK signing key as the installed app. This build uses the existing non-production release key; if that key changes, uninstall the old app first.", color = InkMuted, fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 }
@@ -483,7 +526,7 @@ fun AboutScreen() {
         }
         SectionCard {
             Text("UPDATES", color = VotustelGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text("Desktop update installation is disabled in this release. No trusted Ed25519 update signing key or signed manifest has been published yet. The app does not invent a trusted key, and it never installs an unverified or unsigned update.", color = InkLight, fontSize = 14.sp, lineHeight = 20.sp)
+            Text("Desktop companion and app updates use the signed VOTUSTEL GitHub release feed. The desktop pins an Ed25519 update key, verifies the manifest signature, package size and SHA-256, blocks downgrades, and installs only the VOTUSTEL companion package after desktop administrator approval. This app verifies the Ed25519 signature and SHA-256 of its own APK update and then asks Android to show its installer prompt. Android never lets this app install silently, and it never installs an unverified or unsigned update.", color = InkLight, fontSize = 14.sp, lineHeight = 20.sp)
         }
         SectionCard {
             Text("PROJECT AND LICENCE", color = VotustelGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)

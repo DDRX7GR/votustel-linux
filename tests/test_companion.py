@@ -48,10 +48,9 @@ from votustel_companion.service import CompanionService
 from votustel_companion.settings import SettingsError
 from votustel_companion.store import CompanionStore
 from votustel_companion.updates import (
-    TRUSTED_KEY_PATH,
     UpdateError,
     UpdateManager,
-    load_trusted_key,
+    pinned_public_key,
     verify_package_file,
     verify_signed_manifest,
 )
@@ -99,7 +98,11 @@ class FakeSettings:
 def env(tmp_path):
     store = CompanionStore(tmp_path / "state")
     backend = FakeSettings()
-    service = CompanionService(store=store, settings_backend=backend, update_manager=UpdateManager(tmp_path / "missing.pub"))
+    service = CompanionService(
+        store=store,
+        settings_backend=backend,
+        update_manager=UpdateManager(public_key=ed25519.Ed25519PrivateKey.generate().public_key()),
+    )
     phone = Phone()
     return service, phone, backend, store
 
@@ -316,36 +319,34 @@ def test_sensitive_setting_needs_desktop_approval(env):
     assert backend.values[("org.gnome.desktop.notifications", "show-banners")] == "true"
 
 
-def test_updates_are_disabled_without_a_trusted_key(env, tmp_path):
+def test_update_status_is_enabled_and_check_fails_closed_offline(env):
     service, phone, _, _ = env
+
+    def offline(url: str, max_bytes: int) -> bytes:
+        raise OSError("network is down")
+
+    service.updates = UpdateManager(public_key=pinned_public_key(), fetcher=offline)
     token = pair_wifi(service, phone)[0]
-    assert TRUSTED_KEY_PATH == Path("/etc/votustel/update-signing-key.pub")
-    assert not TRUSTED_KEY_PATH.exists()
-    assert load_trusted_key(tmp_path / "missing.pub") is None
     status, payload = service.handle("GET", "/v1/updates/status", token=token)
     updates = payload["updates"]
     assert status == 200
-    assert updates["state"] == "disabled_unsigned_updates"
-    assert updates["can_check"] is False and updates["can_install"] is False
-    assert "Ed25519" in updates["reason"] and "disabled" in updates["reason"].lower()
-    assert payload["updates"]["installed_version"]
+    assert updates["state"] == "ready"
+    assert updates["can_check"] is True and updates["can_install"] is False
+    assert "feed" in updates["reason"].lower()
+    assert updates["trusted_key_fingerprint"]
+    assert updates["installed_version"]
     status, payload = service.handle("POST", "/v1/updates/check", token=token)
-    assert status == 403 and payload["error"]["code"] == "update_signing_not_configured"
+    assert status == 409 and payload["error"]["code"] == "update_feed_unreachable"
+    assert "could not be reached" in payload["error"]["message"]
     status, payload = service.handle("POST", "/v1/updates/start", token=token)
-    assert status == 403 and payload["error"]["code"] == "update_signing_not_configured"
-    assert len(service.store.list_devices()) == 1
+    assert status == 409 and payload["error"]["code"] == "update_feed_unreachable"
 
 
-def test_update_requires_wifi_even_when_a_key_exists(env, tmp_path):
+def test_update_requires_wifi_for_check_and_install(env):
     service, phone, _, _ = env
-    key = ed25519.Ed25519PrivateKey.generate()
-    key_path = tmp_path / "test-only.pub"
-    key_path.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
-    # Non-root test keys are rejected by the system-key loader, not trusted.
-    with pytest.raises(UpdateError) as exc:
-        load_trusted_key(key_path)
-    assert exc.value.code == "trusted_key_insecure"
     token = pair_wifi(service, phone)[0]
+    status, payload = service.handle("POST", "/v1/updates/check", token=token, transport="bluetooth")
+    assert status == 403 and payload["error"]["code"] == "wifi_required"
     status, payload = service.handle("POST", "/v1/updates/start", token=token, transport="bluetooth")
     assert status == 403 and payload["error"]["code"] == "wifi_required"
 
@@ -353,33 +354,38 @@ def test_update_requires_wifi_even_when_a_key_exists(env, tmp_path):
 def test_update_manifest_signature_hash_and_downgrade_checks(tmp_path):
     key = ed25519.Ed25519PrivateKey.generate()
     public = key.public_key()
-    package = tmp_path / "votustel-desktop_1.0.3_all.deb"
+    package = tmp_path / "votustel-companion_1.0.1_all.deb"
     package.write_bytes(b"test package bytes")
     manifest = {
         "schema": 1,
-        "version": "1.0.3",
-        "package_name": "votustel-desktop_1.0.3_all.deb",
+        "platform": "desktop",
+        "version": "1.0.1",
+        "package_name": "votustel-companion",
+        "file_name": "votustel-companion_1.0.1_all.deb",
+        "size": package.stat().st_size,
         "sha256": hashlib.sha256(package.read_bytes()).hexdigest(),
-        "url": "https://example.invalid/votustel-desktop_1.0.3_all.deb",
+        "min_version": "1.0.0",
+        "url": "https://github.com/DDRX7GR/votustel-linux/releases/download/companion-update-1.0.0/votustel-companion_1.0.1_all.deb",
+        "release_notes_url": "https://github.com/DDRX7GR/votustel-linux/releases/tag/companion-update-1.0.0",
     }
     raw = json.dumps(manifest, separators=(",", ":")).encode()
     signature = key.sign(raw)
-    assert verify_signed_manifest(raw, signature, public)["version"] == "1.0.3"
+    assert verify_signed_manifest(raw, signature, public)["version"] == "1.0.1"
     with pytest.raises(UpdateError) as exc:
         verify_signed_manifest(raw + b" ", signature, public)
     assert exc.value.code == "manifest_signature_invalid"
     other = ed25519.Ed25519PrivateKey.generate()
     with pytest.raises(UpdateError):
         verify_signed_manifest(raw, other.sign(raw), public)
-    verify_package_file(package, manifest, "1.0.2")
+    verify_package_file(package, manifest, "1.0.0")
     with pytest.raises(UpdateError) as exc:
-        verify_package_file(package, manifest, "1.0.3")
+        verify_package_file(package, manifest, "1.0.1")
     assert exc.value.code == "downgrade_blocked"
     package.write_bytes(b"tampered")
     with pytest.raises(UpdateError) as exc:
-        verify_package_file(package, manifest, "1.0.2")
-    assert exc.value.code == "update_hash_mismatch"
-    bad_pkg = {**manifest, "package_name": "votustel-updater_1.0.3_all.deb"}
+        verify_package_file(package, manifest, "1.0.0")
+    assert exc.value.code == "update_size_mismatch"
+    bad_pkg = {**manifest, "package_name": "votustel-updater"}
     bad_raw = json.dumps(bad_pkg).encode()
     with pytest.raises(UpdateError) as exc:
         verify_signed_manifest(bad_raw, key.sign(bad_raw), public)

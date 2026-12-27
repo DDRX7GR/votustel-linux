@@ -19,3 +19,9 @@ __pycache__/
 # Editor / OS noise
 *.swp
 .DS_Store
+
+# Update signing private keys stay outside the repository (never commit)
+/signing/
+*.ed25519
+votustel-update-signing-key*
+*.priv

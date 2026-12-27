@@ -356,7 +356,7 @@ fun ConnectedScreen(repo: CompanionRepository, onNavigate: (String) -> Unit) {
             Text("WHAT THIS LINK CAN DO", color = VotustelGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(
                 if (method == TransportKind.WIFI) {
-                    "Wi-Fi/LAN carries the full control API: system readings, allow-listed settings, messages and update checks. Update installation stays disabled until a real signed update setup is published."
+                    "Wi-Fi/LAN carries the full control API: system readings, allow-listed settings, messages and signed updates. The desktop verifies the Ed25519 manifest signature and SHA-256 before it asks for administrator approval to install only the VOTUSTEL companion package."
                 } else {
                     "Bluetooth carries encrypted small control requests, system readings, settings and messages. Update checks and update transfers need Wi-Fi/LAN and are refused over Bluetooth."
                 },

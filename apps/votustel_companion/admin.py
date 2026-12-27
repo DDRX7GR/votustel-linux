@@ -12,6 +12,8 @@ from typing import Any
 
 from votustel_core.paths import config_dir
 
+from .updates import UpdateError
+
 MAX_ADMIN_BYTES = 16 * 1024
 
 
@@ -105,6 +107,14 @@ class AdminServer:
         if cmd == "message":
             message = self.service.post_desktop_message(str(request.get("text", "")))
             return {"ok": True, "message": message}
+        if cmd == "update_status":
+            return {"ok": True, "updates": self.service.updates.status()}
+        if cmd in ("update_check", "update_install"):
+            try:
+                result = self.service.updates.check() if cmd == "update_check" else self.service.updates.start()
+            except UpdateError as exc:
+                return {"ok": False, "code": exc.code, "error": exc.message}
+            return {"ok": True, "updates": result}
         return {"ok": False, "error": f"Unknown admin command: {cmd}"}
 
     def start(self) -> None:

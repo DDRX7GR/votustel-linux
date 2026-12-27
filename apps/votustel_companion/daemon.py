@@ -140,6 +140,9 @@ def cli(argv: list[str] | None = None) -> int:
     notify.add_argument("text", nargs="+")
 
     changes = sub.add_parser("changes", help="review setting changes waiting for desktop approval")
+    sub.add_parser("update-status", help="show the signed companion update state")
+    sub.add_parser("update-check", help="check the signed GitHub release feed for a newer companion")
+    sub.add_parser("update-install", help="download, verify and install the offered companion update")
     sub.add_parser("daemon", help="run the service in the foreground")
 
     args = parser.parse_args(argv)
@@ -171,6 +174,22 @@ def cli(argv: list[str] | None = None) -> int:
                 approve = _prompt_yes("Apply this change on the desktop?")
                 result = admin_request({"cmd": "change_decide", "change_id": item["change_id"], "approve": approve})
                 print(f"Result: {result.get('status')}")
+        elif args.command in ("update-status", "update-check", "update-install"):
+            cmd = {"update-status": "update_status", "update-check": "update_check", "update-install": "update_install"}[args.command]
+            data = admin_request({"cmd": cmd})
+            if not data.get("ok"):
+                print(f"Update refused ({data.get('code', 'error')}): {data.get('error')}")
+                return 1
+            u = data["updates"]
+            print(f"State: {u['state']}")
+            print(f"Installed companion: {u['installed_version']} ({u['installed_version_source']})")
+            print(f"Available version: {u.get('available_version') or 'none'}")
+            print(f"Can check: {u['can_check']}; can install: {u['can_install']}")
+            print(f"Reason: {u['reason']}")
+            if u.get("file_name"):
+                print(f"Package: {u['file_name']} ({u.get('size')} bytes)")
+                print(f"SHA-256: {u.get('sha256')}")
+                print(f"Release notes: {u.get('release_notes_url')}")
         elif args.command == "pair":
             return pair_command(args)
         elif args.command == "daemon":

@@ -1,9 +1,16 @@
 package org.votustel.companion
 
 import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
+import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.Build
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +40,14 @@ import org.votustel.companion.net.DiscoveryManager
 import org.votustel.companion.net.WifiTransport
 import org.votustel.companion.security.CompanionCrypto
 import org.votustel.companion.security.PhoneIdentity
+import org.votustel.companion.security.UpdateException
+import org.votustel.companion.security.UpdateVerifier
+import org.votustel.companion.security.VerifiedAppUpdate
 import org.votustel.companion.service.CompanionForegroundService
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.SecureRandom
 
 /**
@@ -53,6 +67,7 @@ class CompanionRepository(private val context: Context) {
     val settings = kotlinx.coroutines.flow.MutableStateFlow<List<JSONObject>>(emptyList())
     val pendingChanges = kotlinx.coroutines.flow.MutableStateFlow<List<JSONObject>>(emptyList())
     val updates = kotlinx.coroutines.flow.MutableStateFlow<JSONObject?>(null)
+    val appUpdate = kotlinx.coroutines.flow.MutableStateFlow<JSONObject?>(null)
     val messages = kotlinx.coroutines.flow.MutableStateFlow<List<JSONObject>>(emptyList())
     val devices = kotlinx.coroutines.flow.MutableStateFlow<List<JSONObject>>(emptyList())
     val discovered = kotlinx.coroutines.flow.MutableStateFlow<List<PeerDevice>>(emptyList())
@@ -72,6 +87,38 @@ class CompanionRepository(private val context: Context) {
     private var pairingJob: Job? = null
     private var lastSeq = 0L
     private var pendingPairing: PendingPairing? = null
+    private var pendingAppUpdate: VerifiedAppUpdate? = null
+    private var pendingInstallApk: File? = null
+    private val installReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent == null) return
+            val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+            when (status) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    @Suppress("DEPRECATION")
+                    val confirm: Intent? = if (Build.VERSION.SDK_INT >= 33) {
+                        intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                    } else {
+                        intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                    }
+                    if (confirm != null) {
+                        confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        try { context?.startActivity(confirm) } catch (_: Exception) { }
+                        setAppUpdateState("installer_prompt", "Android is asking you to confirm the update. Tap Install in the system dialog.")
+                    }
+                }
+                PackageInstaller.STATUS_SUCCESS -> setAppUpdateState("installed", "The update was installed. Reopen the app to use the new version.")
+                else -> {
+                    val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "the installer cancelled or refused it."
+                    setAppUpdateState("error", "Android did not install the update: $detail")
+                }
+            }
+        }
+    }
+
+    init {
+        ContextCompat.registerReceiver(context, installReceiver, IntentFilter(ACTION_INSTALL_RESULT), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
 
     private data class PendingPairing(
         val transport: DesktopTransport,
@@ -465,11 +512,178 @@ class CompanionRepository(private val context: Context) {
     }
 
     suspend fun startSupportedUpdate() {
-        // The desktop enforces signing, Wi-Fi-only transport and local approval.
-        // With no trusted key this call is refused and the error is shown verbatim.
+        // The desktop verifies the pinned Ed25519 manifest, size, SHA-256 and package
+        // identity, then asks for desktop administrator approval. Errors are shown verbatim.
         val response = rpc("POST", "/v1/updates/start", JSONObject())
         if (!response.ok) throw CompanionException(response.errorMessage())
         updates.value = response.body.optJSONObject("updates") ?: updates.value
+    }
+
+    // ---- this Android app's signed update -------------------------------
+    private fun setAppUpdateState(state: String, message: String, update: VerifiedAppUpdate? = pendingAppUpdate) {
+        val data = JSONObject()
+            .put("state", state)
+            .put("message", message)
+            .put("installed_version", BuildConfig.VERSION_NAME)
+            .put("installed_version_code", BuildConfig.VERSION_CODE)
+        if (update != null) {
+            data.put("available_version", update.version)
+                .put("version_code", update.versionCode)
+                .put("file_name", update.fileName)
+                .put("size", update.size)
+                .put("sha256", update.sha256)
+                .put("min_version", update.minVersion)
+                .put("release_notes_url", update.releaseNotesUrl)
+        }
+        appUpdate.value = data
+    }
+
+    private fun httpGetBytes(url: String, maxBytes: Long): ByteArray {
+        if (!url.startsWith("https://")) throw UpdateException("update_feed_unreachable", "The update address must use HTTPS.")
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+            useCaches = false
+            setRequestProperty("User-Agent", "VOTUSTEL-Companion/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("Accept", "application/vnd.github+json, application/json;q=0.9, */*;q=0.8")
+            setRequestProperty("Connection", "close")
+        }
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                throw UpdateException("update_feed_unreachable", "The update feed could not be reached (HTTP $status). Check the internet connection and try again.")
+            }
+            if (!connection.url.protocol.equals("https", ignoreCase = true)) {
+                throw UpdateException("update_feed_unreachable", "The update feed tried to redirect to an insecure address.")
+            }
+            val bytes = connection.inputStream.use { it.readBytes() }
+            if (bytes.size.toLong() > maxBytes) {
+                throw UpdateException("update_feed_too_large", "The update response is larger than expected.")
+            }
+            return bytes
+        } catch (e: UpdateException) {
+            throw e
+        } catch (e: IOException) {
+            throw UpdateException("update_feed_unreachable", "The update feed could not be reached. Check the internet connection and try again.")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    suspend fun checkAppUpdate() {
+        appUpdate.value = JSONObject()
+            .put("state", "checking")
+            .put("message", "Checking the VOTUSTEL release feed...")
+            .put("installed_version", BuildConfig.VERSION_NAME)
+            .put("installed_version_code", BuildConfig.VERSION_CODE)
+        try {
+            val result = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                val feed = String(httpGetBytes(UpdateVerifier.FEED_URL, 4L * 1024L * 1024L), Charsets.UTF_8)
+                val assets = UpdateVerifier.findManifestAssets(feed)
+                val verified = assets.map { (manifestUrl, signatureUrl) ->
+                    val manifestBytes = httpGetBytes(manifestUrl, 64L * 1024L)
+                    val signatureText = String(httpGetBytes(signatureUrl, 4096L), Charsets.US_ASCII)
+                    UpdateVerifier.verifySignedManifest(manifestBytes, signatureText, expectedPackage = context.packageName)
+                }
+                verified.maxByOrNull { it.versionCode } ?: throw UpdateException("update_manifest_missing", "The update feed has no signed manifest for this app.")
+            }
+            if (result.versionCode <= BuildConfig.VERSION_CODE || UpdateVerifier.compareVersions(result.version, BuildConfig.VERSION_NAME) <= 0) {
+                pendingAppUpdate = null
+                pendingInstallApk = null
+                setAppUpdateState("up_to_date", "The offered app update ${result.version} is not newer than the installed version ${BuildConfig.VERSION_NAME}. Nothing was downloaded.", null)
+                return
+            }
+            if (UpdateVerifier.compareVersions(BuildConfig.VERSION_NAME, result.minVersion) < 0) {
+                pendingAppUpdate = null
+                pendingInstallApk = null
+                setAppUpdateState("error", "This update needs version ${result.minVersion} or newer. The installed version is ${BuildConfig.VERSION_NAME}.", null)
+                return
+            }
+            pendingAppUpdate = result
+            pendingInstallApk = null
+            setAppUpdateState("available", "Signed update ${result.version} is available. Android will ask you to confirm the install.", result)
+        } catch (e: UpdateException) {
+            pendingAppUpdate = null
+            pendingInstallApk = null
+            setAppUpdateState("error", e.message ?: "The update check failed.", null)
+        } catch (e: Exception) {
+            pendingAppUpdate = null
+            pendingInstallApk = null
+            setAppUpdateState("error", "The update feed could not be reached. Check the internet connection and try again.", null)
+        }
+    }
+
+    suspend fun downloadAppUpdate() {
+        val update = pendingAppUpdate
+        if (update == null) {
+            setAppUpdateState("error", "Check for an app update first.", null)
+            return
+        }
+        setAppUpdateState("downloading", "Downloading ${update.fileName} and checking its size and SHA-256...", update)
+        try {
+            val file = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                val bytes = httpGetBytes(update.url, UpdateVerifier.MAX_PACKAGE_BYTES)
+                UpdateVerifier.verifyUpdateBytes(bytes, update, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+                val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+                val target = File(dir, update.fileName)
+                target.writeBytes(bytes)
+                target
+            }
+            pendingInstallApk = file
+            setAppUpdateState(
+                "ready_to_install",
+                "Downloaded and verified. The size and SHA-256 match the signed manifest. Android must now ask you to confirm the install. This app cannot install silently.",
+                update
+            )
+        } catch (e: UpdateException) {
+            setAppUpdateState("error", e.message ?: "The update could not be verified.", update)
+        } catch (e: Exception) {
+            setAppUpdateState("error", "The update file could not be downloaded. Check the internet connection and try again.", update)
+        }
+    }
+
+    fun installAppUpdate() {
+        val update = pendingAppUpdate
+        val file = pendingInstallApk
+        if (update == null || file == null || !file.exists()) {
+            setAppUpdateState("error", "Download and verify the update first.", update)
+            return
+        }
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            setAppUpdateState("permission_required", "Allow 'Install unknown apps' for VOTUSTEL Companion in Android settings, then tap Install update again.", update)
+            try {
+                val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+            } catch (_: Exception) { }
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            try {
+                val installer = context.packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setSize(file.length())
+                val sessionId = installer.createSession(params)
+                installer.openSession(sessionId).use { session ->
+                    session.openWrite("votustel-update.apk", 0, file.length()).use { out ->
+                        file.inputStream().use { it.copyTo(out) }
+                        session.fsync(out)
+                    }
+                    val resultIntent = Intent(ACTION_INSTALL_RESULT).setPackage(context.packageName)
+                    var flags = PendingIntent.FLAG_UPDATE_CURRENT
+                    if (Build.VERSION.SDK_INT >= 31) flags = flags or PendingIntent.FLAG_MUTABLE
+                    val pending = PendingIntent.getBroadcast(context, sessionId, resultIntent, flags)
+                    session.commit(pending.intentSender)
+                }
+                setAppUpdateState("installer_prompt", "Android is asking you to confirm the install. Tap Install in the system dialog.", update)
+            } catch (e: SecurityException) {
+                setAppUpdateState("permission_required", "Allow 'Install unknown apps' for VOTUSTEL Companion in Android settings, then tap Install update again.", update)
+            } catch (e: Exception) {
+                setAppUpdateState("error", "Android could not open the installer: ${e.message ?: "unknown error"}", update)
+            }
+        }
     }
 
     suspend fun loadMessages() {
@@ -650,5 +864,9 @@ class CompanionRepository(private val context: Context) {
         discovery.stopAll()
         scanningWifi.value = false
         scanningBluetooth.value = false
+    }
+
+    companion object {
+        const val ACTION_INSTALL_RESULT = "org.votustel.companion.INSTALL_RESULT"
     }
 }
