@@ -22,6 +22,9 @@ of real Linux networking tools.
 > for this project. Nothing here replaces real Linux networking, audio, package
 > management or system alerts with fake behaviour.
 >
+> **Note:** VOTUSTEL Linux is an independent Ubuntu-based parody project and is
+> not affiliated with Vostok Linux.
+>
 > VOTUSTEL exists for Linux enthusiasts, developers, cybersecurity learners and
 > hobbyists. The humour lives in the branding, the notifications and the
 > clearly labelled simulated network apps.
