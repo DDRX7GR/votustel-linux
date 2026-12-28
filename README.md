@@ -12,9 +12,13 @@ of real Linux networking tools.
 > parody project and is not affiliated with, endorsed by, or connected to any
 > real-world telecommunications provider anywhere in the world. VOTUSTEL is a
 > made-up brand. Vodafone, Optus and Telstra are real providers; VOTUSTEL is
-> not connected with them. The US Roaming joke ("AT&TT", America's Terrible &
-> Trusted Telco) is parody and is not connected with AT&T or any other real
-> provider. All logos, icons and wallpapers here are original artwork created
+> not connected with them.
+>
+> **Not affiliated with AT&T Inc.** The US Roaming joke ("AT&TT", America's
+> Terrible & Trusted Telco) is a fictional parody carrier. AT&T is a real
+> provider and VOTUSTEL is not affiliated with, endorsed by or connected with
+> AT&T Inc. or any other real provider. All logos, icons and wallpapers here
+> are original artwork created
 > for this project. Nothing here replaces real Linux networking, audio, package
 > management or system alerts with fake behaviour.
 >
