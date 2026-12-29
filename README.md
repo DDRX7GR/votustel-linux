@@ -518,6 +518,18 @@ docs/        Architecture, testing report, upstream licences, security tools
 - [updater/README.md](updater/README.md) — VOTUSTEL Updater app, release asset rules and mock API test hook
 - [iso/README.md](iso/README.md) — build outputs and checksum files
 
+## Contributing
+
+VOTUSTEL Linux is community-supported and welcomes contributions. Report bugs
+and request features through
+[GitHub Issues](https://github.com/DDRX7GR/votustel-linux/issues), and open a
+Pull Request against `main` when you have a fix or improvement. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, the technical rules and
+the PR checklist. DDRX7GR, the Lead Maintainer, reviews and approves every
+Pull Request before it goes into `main`.
+
+Please follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) in all project spaces.
+
 ## Licence
 
 - Original code and documentation: MIT — [LICENSE](LICENSE).
